@@ -257,7 +257,9 @@
     // ================= Manager: holidays =================
     function renderHolidays() {
       const from = todayStr();
-      $("holBody").innerHTML = holidays.filter(h => h.day >= from).map(h =>
+      // Sundays are added automatically (07_sundays_off.sql), so the list only shows the other days off
+      const isSunday = h => new Date(h.day + "T12:00:00Z").getUTCDay() === 0 && h.name === "Sunday";
+      $("holBody").innerHTML = `<tr><td colspan="3" class="muted">📅 ${t("sundaysOff")}</td></tr>` + holidays.filter(h => h.day >= from && !isSunday(h)).map(h =>
         `<tr><td>${h.day}</td><td>${esc(h.name)}</td><td>${MGR ? `<button class="secondary" data-act="hdel" data-d="${h.day}">${t("del")}</button>` : ""}</td></tr>`).join("");
     }
     $("hAdd").onclick = async () => {
