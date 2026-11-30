@@ -1,264 +1,190 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shipments - Moti DD ERP</title>
-  <link rel="icon" href="img/logo-small.jpg">
-  <meta name="theme-color" content="#3a68a3">
-  <link rel="stylesheet" href="css/style.css">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shipments - Moti DD ERP</title>
+<link rel="icon" href="img/logo-small.jpg"><meta name="theme-color" content="#3a68a3">
+<link rel="stylesheet" href="css/style.css">
+<style>
+#tbody td{color:var(--text)}.table-wrap{width:100%;overflow-x:auto}.table-wrap table{min-width:1200px}
+.ship-status{margin:12px 0;padding:10px 12px;border-radius:9px;background:#eaf1fa;color:#1f3a5f}
+.ship-status.error{background:#fdecea;color:#8b1e1e}.ship-status.success{background:#d9f2e3;color:#14532d}
+.empty-row td{text-align:center;padding:22px;color:#6b7686}
+</style>
 </head>
 <body>
-  <header id="header"></header>
-  <main>
-    <div id="alert"></div>
+<header id="header"></header>
+<main>
+<div id="alert"></div><div id="pageStatus" class="ship-status">Loading shipments...</div>
+<div class="card" id="formCard">
+<h2 id="formTitle"></h2><div class="grid" id="fields"></div>
+<p><button id="saveBtn" type="button"></button> <button id="cancelBtn" class="secondary" type="button" hidden></button></p>
+<div id="msg" class="msg"></div>
+</div>
+<div class="card" id="reportCard" hidden>
+<h2 data-t="shipReport"></h2>
+<div class="grid"><div><label for="rFrom" data-t="fromDate"></label><input id="rFrom" type="date"></div>
+<div><label for="rTo" data-t="toDate"></label><input id="rTo" type="date"></div></div>
+<p><button id="rShow" type="button" data-t="showReport"></button>
+<button id="rXls" class="secondary" type="button" data-t="download"></button>
+<button id="rPng" class="secondary" type="button" data-t="downloadChart"></button></p>
+<div class="charts">
+<div><h3 data-t="chartAmountDay"></h3><div class="chart-box"><canvas id="rc1"></canvas></div></div>
+<div><h3 data-t="chartBySender"></h3><div class="chart-box"><canvas id="rc2"></canvas></div></div>
+</div></div>
+<div class="card"><h2 data-t="shipments"></h2><p id="totals"></p>
+<div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"><tr class="empty-row"><td>Loading...</td></tr></tbody></table></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/config.js"></script><script src="js/i18n.js"></script><script src="js/i18n-round1.js"></script>
+<script src="js/common.js"></script><script src="js/timer.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), TZ="Africa/Addis_Ababa";
+const PALETTE=["#5081bc","#25b36a","#f0b429","#ea6a6a","#8e6ed8","#3bbfae","#e58a3c","#7a8aa0"];
+const FIELDS=[["voucher_no","voucher","text"],["plate_no","plate","text"],["from_place","from","text",true],
+["to_place","to","text",true],["item_type","itemType","text",true],["quantity","quantity","number"],
+["amount","amount","number"],["pay_source","paySource","select"]];
+let ME=null,VIEW=false,ADMIN=false,rows=[],engineers=[],editingId=null,charts=[];
+const fmt=n=>Number(n||0).toLocaleString();
+const senderOf=r=>r.sender_name||r.profiles?.full_name||r.engineer_name||"";
+const payLabel=r=>t("pay_"+(r.pay_source||"self"));
+// Money is paid back only for "self pay" shipments (petty cash was already company money)
+const owes=r=>(r.pay_source||"self")==="self";
+const dayOf=x=>{const d=new Date(x);return isNaN(d)? "":new Intl.DateTimeFormat("en-CA",{timeZone:TZ,year:"numeric",month:"2-digit",day:"2-digit"}).format(d)};
+const addDays=(s,n)=>{const d=new Date(s+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)};
+const stamp=x=>x?new Date(x).toLocaleString(getLang()==="am"?"am-ET":"en-GB",{timeZone:TZ}):"";
+function status(message,type=""){const e=$("pageStatus");e.textContent=message;e.className="ship-status"+(type?" "+type:"")}
+function showError(label,e){console.error(label,e);status(label+": "+(e?.message||String(e)),"error")}
+function setMsg(s,ok=false){$("msg").textContent=s||"";$("msg").className="msg"+(ok?" ok":"")}
 
-    <div class="card" id="formCard">
-      <h2 id="formTitle"></h2>
-      <div class="grid" id="fields"></div>
-      <p>
-        <button id="saveBtn"></button>
-        <button id="cancelBtn" class="secondary" hidden></button>
-      </p>
-      <div id="msg" class="msg"></div>
-    </div>
-
-    <div class="card" id="reportCard" hidden>
-      <h2 data-t="shipReport"></h2>
-      <div class="grid">
-        <div><label for="rFrom" data-t="fromDate"></label><input id="rFrom" type="date"></div>
-        <div><label for="rTo" data-t="toDate"></label><input id="rTo" type="date"></div>
-      </div>
-      <p>
-        <button id="rShow" data-t="showReport"></button>
-        <button id="rXls" class="secondary" data-t="download"></button>
-        <button id="rPng" class="secondary" data-t="downloadChart"></button>
-      </p>
-      <div class="charts">
-        <div><h3 data-t="chartAmountDay"></h3><div class="chart-box"><canvas id="rc1"></canvas></div></div>
-        <div><h3 data-t="chartBySender"></h3><div class="chart-box"><canvas id="rc2"></canvas></div></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 data-t="shipments"></h2>
-      <p id="totals"></p>
-      <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
-    </div>
-  </main>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/i18n.js"></script>
-  <script src="js/i18n-round1.js"></script>
-  <script src="js/common.js"></script>
-  <script src="js/timer.js"></script>
-  <script>
-    const $ = id => document.getElementById(id);
-    const TZ = "Africa/Addis_Ababa";
-    const dayOf = ts => new Date(ts).toLocaleDateString("en-CA", { timeZone: TZ });
-    const addDays = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-    // [column name, label key, input type, required?]  (the receiving engineer is a separate drop-down)
-    const FIELDS = [
-      ["voucher_no", "voucher", "text"], ["plate_no", "plate", "text"],
-      ["from_place", "from", "text", true], ["to_place", "to", "text", true], ["item_type", "itemType", "text", true],
-      ["quantity", "quantity", "number"], ["amount", "amount", "number"],
-      ["pay_source", "paySource", "select"],   // self pay or petty cash
-    ];
-    const PALETTE = ["#5081bc", "#25b36a", "#f0b429", "#ea6a6a", "#8e6ed8", "#3bbfae", "#e58a3c", "#7a8aa0"];
-    let ME, VIEW, ADMIN, rows = [], engineers = [], editingId = null, charts = [];
-
-    const msg = (text, ok) => { $("msg").textContent = text || ""; $("msg").className = "msg" + (ok ? " ok" : ""); };
-    const fmt = n => Number(n).toLocaleString();
-    const senderOf = r => r.sender_name || r.profiles?.full_name || "";
-    const payLabel = r => t("pay_" + (r.pay_source || "self"));
-
-    (async () => {
-      const auth = await requireLogin();
-      if (!auth) return;
-      ME = auth.profile; VIEW = canView(ME); ADMIN = ME.role === "admin";
-      renderHeader(ME);
-      if (ADMIN) $("formCard").hidden = true;   // admin only watches
-      else {
-        const { data: eng } = await db.rpc("list_engineers");
-        engineers = (eng || []).filter(e => e.id !== ME.id);
-        const receiverBox = `<div><label for="f_receiver_id">${t("receiverEng")}</label><select id="f_receiver_id">
-          <option value="">${t("selectOne")}</option>${engineers.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join("")}</select></div>`;
-        $("fields").innerHTML = receiverBox + FIELDS.map(([k, l, type]) => type === "select"
-          ? `<div><label for="f_${k}">${t(l)}</label><select id="f_${k}"><option value="self">${t("pay_self")}</option><option value="petty_cash">${t("pay_petty_cash")}</option></select></div>`
-          : `<div><label for="f_${k}">${t(l)}</label><input id="f_${k}" type="${type}" ${type === "number" ? 'min="0" step="any" inputmode="decimal"' : ""}></div>`).join("");
-        resetForm();
-      }
-      if (VIEW) {
-        $("reportCard").hidden = false;
-        $("rTo").value = dayOf(new Date()); $("rFrom").value = addDays($("rTo").value, -29);
-      }
-      translatePage();
-      load();
-    })();
-
-    function resetForm() {
-      editingId = null;
-      $("f_receiver_id").value = "";
-      FIELDS.forEach(([k]) => ($("f_" + k).value = ""));
-      $("f_pay_source").value = "self";
-      $("formTitle").textContent = t("newShipment");
-      $("saveBtn").textContent = t("save");
-      $("cancelBtn").textContent = t("cancel");
-      $("cancelBtn").hidden = true;
-    }
-
-    async function load() {
-      const { data, error } = await db.from("shipments").select("*").order("serial_no", { ascending: false });
-      if (error) return msg(t("error") + " " + error.message);
-      rows = data;
-      render();
-      if (VIEW) drawReport();
-    }
-
-    // Sender sees "Sent"; receiver and manager/admin see "Pending" until the receiver confirms
-    function statusLabel(r) {
-      if (r.status === "received") return t("received");
-      return r.engineer_id === ME.id ? t("sent") : t("pending");
-    }
-
-    function render() {
-      const mgr = isManager(ME);
-      $("totals").textContent = t("total") + ": " + fmt(rows.reduce((s, r) => s + Number(r.amount), 0)) + " birr";
-
-      if (VIEW) {
-        const open = rows.filter(r => !r.reported).reduce((s, r) => s + Number(r.amount), 0);
-        $("alert").innerHTML = open >= CONFIG.REPORT_THRESHOLD
-          ? `<div class="alert"><b>${t("reportDue", { n: fmt(open), limit: fmt(CONFIG.REPORT_THRESHOLD) })}</b> ${mgr ? `<button id="markReported">${t("markReported")}</button>` : ""}</div>`
-          : `<div class="note">${t("unreportedTotal")}: ${fmt(open)} / ${fmt(CONFIG.REPORT_THRESHOLD)}</div>`;
-        const b = $("markReported");
-        if (b) b.onclick = async () => { await db.from("shipments").update({ reported: true }).eq("reported", false); load(); };
-        if (ADMIN) $("alert").insertAdjacentHTML("afterbegin", `<div class="ro-note">${t("viewOnly")}</div>`);
-      }
-
-      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? [] : ["actions"]);
-      $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
-
-      $("tbody").innerHTML = rows.length ? rows.map(r => {
-        const buttons = [];
-        // "I received it": the receiving engineer (old records without a receiver: the sender), or the manager
-        const canReceive = r.status === "sent" && (mgr || r.receiver_id === ME.id || (!r.receiver_id && r.engineer_id === ME.id));
-        if (canReceive) buttons.push(`<button data-act="recv" data-id="${r.id}">${t("markReceived")}</button>`);
-        if (mgr) buttons.push(`<button class="secondary" data-act="edit" data-id="${r.id}">${t("edit")}</button>`, `<button class="secondary" data-act="del" data-id="${r.id}">${t("del")}</button>`);
-        // Pending timer counts from the time the item was sent, until it is received
-        const timer = r.status === "received" ? "" : pendingBadge(r.sent_at);
-        return `<tr>
-          <td>${r.serial_no}</td><td>${esc(new Date(r.sent_at).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB"))}</td>
-          <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
-          <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
-          <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td>
-          <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td>${buttons.join("")}</td>`}</tr>`;
-      }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
-    }
-
-    // ---------- Report: graphs + Excel (manager / admin) ----------
-    const inRange = r => { const d = dayOf(r.sent_at); return d >= $("rFrom").value && d <= $("rTo").value; };
-    function group(R, keyFn, valFn) { const o = {}; R.forEach(r => { const k = keyFn(r) || "-"; o[k] = (o[k] || 0) + valFn(r); }); return o; }
-
-    function drawReport() {
-      const R = rows.filter(inRange);
-      charts.forEach(c => c.destroy());
-      const byDay = group(R, r => dayOf(r.sent_at), r => Number(r.amount));
-      const days = Object.keys(byDay).sort();
-      const bySender = group(R, senderOf, () => 1);
-      Chart.defaults.font.family = "system-ui, 'Noto Sans Ethiopic', sans-serif";
-      charts = [
-        new Chart($("rc1"), { type: "bar", data: { labels: days.map(d => d.slice(5)), datasets: [{ label: t("amount"), data: days.map(d => byDay[d]), backgroundColor: "#5081bc", borderRadius: 6 }] },
-          options: { responsive: true, maintainAspectRatio: false, animation: { duration: 1100 }, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } } }),
-        new Chart($("rc2"), { type: "doughnut", data: { labels: Object.keys(bySender), datasets: [{ data: Object.values(bySender), backgroundColor: PALETTE, borderWidth: 2 }] },
-          options: { responsive: true, maintainAspectRatio: false, cutout: "55%", animation: { duration: 1300 } } }),
-      ];
-    }
-    $("rShow").onclick = drawReport;
-    $("rFrom").onchange = $("rTo").onchange = drawReport;
-
-    $("rPng").onclick = () => {
-      const a = document.createElement("a");
-      a.href = $("rc1").toDataURL("image/png"); a.download = `shipments-graph-${$("rFrom").value}_${$("rTo").value}.png`; a.click();
-    };
-
-    $("rXls").onclick = () => {
-      const R = rows.filter(inRange);
-      const status = r => (r.status === "received" ? t("received") : t("pendingCount"));
-      const paid = src => R.filter(r => (r.pay_source || "self") === src).reduce((s, r) => s + Number(r.amount), 0);
-      const sum = [
-        { [t("sheetSummary")]: t("totalShipments"), [t("count")]: R.length },
-        { [t("sheetSummary")]: t("totalAmount"), [t("count")]: R.reduce((s, r) => s + Number(r.amount), 0) },
-        { [t("sheetSummary")]: t("selfTotal"), [t("count")]: paid("self") },
-        { [t("sheetSummary")]: t("pettyTotal"), [t("count")]: paid("petty_cash") },
-        { [t("sheetSummary")]: t("receivedCount"), [t("count")]: R.filter(r => r.status === "received").length },
-        { [t("sheetSummary")]: t("pendingCount"), [t("count")]: R.filter(r => r.status !== "received").length },
-      ];
-      const tableOf = (keyFn, label) => {
-        const n = group(R, keyFn, () => 1), q = group(R, keyFn, r => Number(r.quantity)), a = group(R, keyFn, r => Number(r.amount));
-        return Object.keys(n).map(k => ({ [label]: k, [t("count")]: n[k], [t("quantity")]: q[k], [t("amount")]: a[k] }));
-      };
-      const details = R.map(r => ({
-        "#": r.serial_no, [t("dateTime")]: new Date(r.sent_at).toLocaleString("en-GB", { timeZone: TZ }), [t("sender")]: senderOf(r), [t("receiver")]: r.receiver_name || "",
-        [t("from")]: r.from_place, [t("to")]: r.to_place, [t("itemType")]: r.item_type, [t("quantity")]: r.quantity,
-        [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("status")]: status(r),
-      }));
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sum), t("sheetSummary"));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tableOf(senderOf, t("sender"))), t("sheetBySender"));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tableOf(r => r.item_type, t("itemType"))), t("sheetByItem"));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(details), t("sheetDetails"));
-      XLSX.writeFile(wb, `shipments-${$("rFrom").value}_${$("rTo").value}.xlsx`);
-    };
-
-    // ---------- Save (new or edited) ----------
-    $("saveBtn").onclick = async () => {
-      msg("");
-      const v = {};
-      for (const [k, , type, req] of FIELDS) {
-        const val = $("f_" + k).value.trim();
-        if (req && !val) return msg(t("fillRequired"));
-        v[k] = type === "number" ? Number(val || 0) : (val || null);
-      }
-      if (v.quantity < 1) v.quantity = 1;
-      const rid = $("f_receiver_id").value;
-      if (!rid && !editingId) return msg(t("fillRequired"));
-      if (rid) {
-        v.receiver_id = rid;
-        v.receiver_name = engineers.find(e => e.id === rid)?.full_name || null;
-      }
-      const { error } = editingId
-        ? await db.from("shipments").update(v).eq("id", editingId)
-        : await db.from("shipments").insert({ ...v, engineer_id: ME.id });
-      if (error) return msg(t("error") + " " + error.message);
-      resetForm(); msg(t("saved"), true); load();
-    };
-    $("cancelBtn").onclick = resetForm;
-
-    // Row buttons: received / edit / delete
-    $("tbody").onclick = async (e) => {
-      const b = e.target.closest("button[data-act]");
-      if (!b) return;
-      const id = b.dataset.id, row = rows.find(r => r.id === id);
-      if (b.dataset.act === "recv") {
-        await db.rpc("confirm_received", { p_id: id });
-        load(); refreshBell();
-      } else if (b.dataset.act === "edit") {
-        editingId = id;
-        $("f_receiver_id").value = row.receiver_id || "";
-        FIELDS.forEach(([k]) => ($("f_" + k).value = row[k] ?? ""));
-        if (!$("f_pay_source").value) $("f_pay_source").value = "self";
-        $("formTitle").textContent = t("editShipment");
-        $("saveBtn").textContent = t("update");
-        $("cancelBtn").hidden = false;
-        window.scrollTo(0, 0);
-      } else if (b.dataset.act === "del" && confirm(t("confirmDelete"))) {
-        await db.from("shipments").delete().eq("id", id);
-        load();
-      }
-    };
-  </script>
-</body>
-</html>
+async function init(){
+ try{
+  const auth=await requireLogin();if(!auth)return;ME=auth.profile;VIEW=canView(ME);ADMIN=ME.role==="admin";renderHeader(ME);
+  {
+   // Everybody (engineer, manager, admin) can send; the list has engineers, admin and manager
+   let r=await db.rpc("list_recipients");if(r.error)r=await db.rpc("list_engineers");
+   engineers=(r.data||[]).filter(e=>e.id!==ME.id);
+   const receiver=`<div><label for="f_receiver_id">${esc(t("receiverEng"))}</label><select id="f_receiver_id"><option value="">${esc(t("selectOne"))}</option>${engineers.map(e=>`<option value="${esc(e.id)}">${esc(e.full_name)}</option>`).join("")}</select></div>`;
+   $("fields").innerHTML=receiver+FIELDS.map(([k,l,type])=>type==="select"
+    ?`<div><label for="f_${k}">${esc(t(l))}</label><select id="f_${k}"><option value="self">${esc(t("pay_self"))}</option><option value="petty_cash">${esc(t("pay_petty_cash"))}</option></select></div>`
+    :`<div><label for="f_${k}">${esc(t(l))}</label><input id="f_${k}" type="${type}" ${type==="number"?'min="0" step="any" inputmode="decimal"':""}></div>`).join("");
+   resetForm();
+  }
+  if(VIEW){$("reportCard").hidden=false;$("rTo").value=dayOf(new Date());$("rFrom").value=addDays($("rTo").value,-29)}
+  translatePage();await load();
+ }catch(e){showError("Page initialization failed",e)}
+}
+function resetForm(){
+ editingId=null;if($("f_receiver_id"))$("f_receiver_id").value="";
+ FIELDS.forEach(([k])=>{if($("f_"+k))$("f_"+k).value=""});
+ if($("f_pay_source"))$("f_pay_source").value="self";
+ $("formTitle").textContent=t("newShipment");$("saveBtn").textContent=t("save");
+ $("cancelBtn").textContent=t("cancel");$("cancelBtn").hidden=true;
+}
+async function load(){
+ status("Loading shipment records...");
+ $("tbody").innerHTML='<tr class="empty-row"><td colspan="15">Loading...</td></tr>';
+ try{
+  const {data,error}=await db.from("shipments").select("*").order("serial_no",{ascending:false});
+  if(error)throw error;rows=Array.isArray(data)?data:[];
+  render();
+  if(VIEW)drawReport();
+  status(rows.length?`${rows.length} shipment record(s) loaded.`:"No shipment records returned for this account.",rows.length?"success":"");
+ }catch(e){
+  rows=[];$("totals").textContent="";$("thead").innerHTML="";
+  $("tbody").innerHTML='<tr class="empty-row"><td colspan="15">Could not load shipment records. Check database access and table permissions.</td></tr>';
+  showError("Shipment loading failed",e);
+ }
+}
+function statusLabel(r){if(r.status==="received")return t("received");return r.engineer_id===ME.id?t("sent"):t("pending")}
+function paidCell(r){
+ if(r.paid_at)return `<span class="badge received">✓ ${esc(t("paid"))}</span><br><small>${esc(stamp(r.paid_at))}</small>`;
+ return owes(r)?`<span class="badge pending">${esc(t("unpaid"))}</span>`:"—";
+}
+function render(){
+ const manager=isManager(ME),total=rows.reduce((s,r)=>s+Number(r.amount||0),0);
+ const owed=rows.filter(r=>owes(r)&&!r.paid_at).reduce((s,r)=>s+Number(r.amount||0),0);
+ $("totals").textContent=t("total")+": "+fmt(total)+" birr · "+t("owed")+": "+fmt(owed)+" birr";
+ if(VIEW){
+  const open=rows.filter(r=>!r.reported).reduce((s,r)=>s+Number(r.amount||0),0);
+  $("alert").innerHTML=open>=CONFIG.REPORT_THRESHOLD
+   ?`<div class="alert"><b>${esc(t("reportDue",{n:fmt(open),limit:fmt(CONFIG.REPORT_THRESHOLD)}))}</b>${manager?` <button id="markReported">${esc(t("markReported"))}</button>`:""}</div>`
+   :`<div class="note">${esc(t("unreportedTotal"))}: ${fmt(open)} / ${fmt(CONFIG.REPORT_THRESHOLD)}</div>`;
+  const mb=$("markReported");if(mb)mb.onclick=async()=>{const {error}=await db.from("shipments").update({reported:true}).eq("reported",false);if(error)return showError("Update failed",error);load()};
+ }
+ const cols=["#","dateTime","sender","receiver","from","to","itemType","quantity","amount","paySource","plate","voucher","status","paid"];
+ cols.push("actions");
+ $("thead").innerHTML="<tr>"+cols.map(c=>`<th>${c==="#"?"#":esc(t(c))}</th>`).join("")+"</tr>";
+ if(!rows.length){$("tbody").innerHTML=`<tr class="empty-row"><td colspan="${cols.length}">${esc(t("noData"))}</td></tr>`;return}
+ $("tbody").innerHTML=rows.map(r=>{
+  const buttons=[],canReceive=r.status==="sent"&&(manager||r.receiver_id===ME.id||(!r.receiver_id&&r.engineer_id===ME.id));
+  if(canReceive)buttons.push(`<button data-act="recv" data-id="${esc(r.id)}">${esc(t("markReceived"))}</button>`);
+  // Manager and admin: "Paid" button when the engineer got his money back (self pay only), and Undo
+  if(VIEW&&owes(r))buttons.push(r.paid_at
+   ?`<button class="secondary" data-act="unpaid" data-id="${esc(r.id)}">${esc(t("undoPaid"))}</button>`
+   :`<button data-act="paid" data-id="${esc(r.id)}">${esc(t("markPaid"))}</button>`);
+  if(manager)buttons.push(`<button class="secondary" data-act="edit" data-id="${esc(r.id)}">${esc(t("edit"))}</button>`,`<button class="secondary" data-act="del" data-id="${esc(r.id)}">${esc(t("del"))}</button>`);
+  const timer=r.status==="received"?"":(typeof pendingBadge==="function"?pendingBadge(r.sent_at):"");
+  return `<tr><td>${esc(r.serial_no??"")}</td><td>${esc(stamp(r.sent_at))}</td><td>${esc(senderOf(r))}</td><td>${esc(r.receiver_name||"")}</td>
+  <td>${esc(r.from_place||"")}</td><td>${esc(r.to_place||"")}</td><td>${esc(r.item_type||"")}</td><td>${esc(r.quantity??"")}</td>
+  <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no||"")}</td><td>${esc(r.voucher_no||"")}</td>
+  <td><span class="badge ${esc(r.status||"pending")}">${esc(statusLabel(r))}</span>${timer}</td><td>${paidCell(r)}</td><td>${buttons.join(" ")}</td></tr>`;
+ }).join("");
+}
+const inRange=r=>{const d=dayOf(r.sent_at);return d&&d>=$("rFrom").value&&d<=$("rTo").value};
+function group(list,keyFn,valFn){const o={};list.forEach(r=>{const k=keyFn(r)||"-";o[k]=(o[k]||0)+Number(valFn(r)||0)});return o}
+function drawReport(){
+ if(!VIEW||!window.Chart)return;
+ if(!$("rFrom").value||!$("rTo").value||$("rFrom").value>$("rTo").value){status("Select a valid report date range.","error");return}
+ charts.forEach(c=>{try{c.destroy()}catch(_){}});charts=[];
+ const R=rows.filter(inRange),bd=group(R,r=>dayOf(r.sent_at),r=>r.amount),days=Object.keys(bd).sort(),bs=group(R,senderOf,()=>1);
+ try{
+  Chart.defaults.font.family="system-ui, 'Noto Sans Ethiopic', sans-serif";
+  charts.push(new Chart($("rc1"),{type:"bar",data:{labels:days.map(d=>d.slice(5)),datasets:[{label:t("amount"),data:days.map(d=>bd[d]),backgroundColor:"#5081bc",borderRadius:6}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}}));
+  charts.push(new Chart($("rc2"),{type:"doughnut",data:{labels:Object.keys(bs),datasets:[{data:Object.values(bs),backgroundColor:PALETTE,borderWidth:2}]},options:{responsive:true,maintainAspectRatio:false,cutout:"55%"}}));
+ }catch(e){showError("Chart rendering failed",e)}
+}
+$("rShow").onclick=drawReport;$("rFrom").onchange=drawReport;$("rTo").onchange=drawReport;
+$("rPng").onclick=()=>{if(!$("rc1").width)return status("No chart to download.","error");const a=document.createElement("a");a.href=$("rc1").toDataURL("image/png");a.download=`shipments-graph-${$("rFrom").value}_${$("rTo").value}.png`;a.click()};
+$("rXls").onclick=()=>{
+ if(!window.XLSX)return status("Excel library did not load.","error");
+ const R=rows.filter(inRange),paid=s=>R.filter(r=>(r.pay_source||"self")===s).reduce((a,r)=>a+Number(r.amount||0),0);
+ const owedSum=R.filter(r=>owes(r)&&!r.paid_at).reduce((a,r)=>a+Number(r.amount||0),0);
+ const summary=[{Summary:"Total shipments",Value:R.length},{Summary:"Total amount (birr)",Value:R.reduce((a,r)=>a+Number(r.amount||0),0)},{Summary:"Self pay",Value:paid("self")},{Summary:"Petty cash",Value:paid("petty_cash")},{Summary:"Self pay not paid back yet (birr)",Value:owedSum},{Summary:"Received",Value:R.filter(r=>r.status==="received").length},{Summary:"Pending",Value:R.filter(r=>r.status!=="received").length}];
+ const agg=(fn,label)=>{const n=group(R,fn,()=>1),q=group(R,fn,r=>r.quantity),a=group(R,fn,r=>r.amount);return Object.keys(n).map(k=>({[label]:k,Count:n[k],Quantity:q[k],Amount:a[k]}))};
+ const details=R.map(r=>({"#":r.serial_no,"Date & time":r.sent_at?new Date(r.sent_at).toLocaleString("en-GB",{timeZone:TZ}):"","Sent by":senderOf(r),"Receiver":r.receiver_name||"",From:r.from_place||"",To:r.to_place||"","Item type":r.item_type||"",Quantity:r.quantity||0,Amount:Number(r.amount||0),"Payment source":r.pay_source||"self",Plate:r.plate_no||"",Voucher:r.voucher_no||"",Status:r.status||"","Paid back":owes(r)?(r.paid_at?"Paid":"Not paid"):"-","Paid on":r.paid_at?new Date(r.paid_at).toLocaleString("en-GB",{timeZone:TZ}):""}));
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(summary),"Summary");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(agg(senderOf,"Sender")),"By sender");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(agg(r=>r.item_type,"Item type")),"By item");
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(details),"Details");
+ XLSX.writeFile(wb,`shipments-${$("rFrom").value}_${$("rTo").value}.xlsx`);
+};
+$("saveBtn").onclick=async()=>{
+ setMsg("");
+ try{
+  const v={};for(const [k,,type,required] of FIELDS){const raw=$("f_"+k).value.trim();if(required&&!raw)return setMsg(t("fillRequired"));v[k]=type==="number"?Number(raw||0):(raw||null)}
+  if(!Number.isFinite(v.quantity)||v.quantity<1)v.quantity=1;if(!Number.isFinite(v.amount)||v.amount<0)return setMsg(t("fillRequired"));
+  const rid=$("f_receiver_id").value;if(!rid&&!editingId)return setMsg(t("fillRequired"));
+  if(rid){v.receiver_id=rid;v.receiver_name=engineers.find(e=>e.id===rid)?.full_name||null}
+  const result=editingId?await db.from("shipments").update(v).eq("id",editingId):await db.from("shipments").insert({...v,engineer_id:ME.id});
+  if(result.error)throw result.error;resetForm();setMsg(t("saved"),true);await load();
+ }catch(e){setMsg(t("error")+" "+(e.message||String(e)))}
+};
+$("cancelBtn").onclick=resetForm;
+$("tbody").addEventListener("click",async ev=>{
+ const b=ev.target.closest("button[data-act]");if(!b)return;const id=b.dataset.id,row=rows.find(r=>String(r.id)===String(id));
+ if(!row)return status("Shipment record not found. Refresh and try again.","error");
+ try{
+  if(b.dataset.act==="recv"){const {error}=await db.rpc("confirm_received",{p_id:id});if(error)throw error;await load();if(typeof refreshBell==="function")await refreshBell()}
+  else if(b.dataset.act==="paid"||b.dataset.act==="unpaid"){const {error}=await db.rpc("mark_shipment_paid",{p_id:id,p_paid:b.dataset.act==="paid"});if(error)throw error;await load()}
+  else if(b.dataset.act==="edit"){editingId=id;$("f_receiver_id").value=row.receiver_id||"";FIELDS.forEach(([k])=>$("f_"+k).value=row[k]??"");if(!$("f_pay_source").value)$("f_pay_source").value="self";$("formTitle").textContent=t("editShipment");$("saveBtn").textContent=t("update");$("cancelBtn").hidden=false;window.scrollTo({top:0,behavior:"smooth"})}
+  else if(b.dataset.act==="del"&&confirm(t("confirmDelete"))){const {error}=await db.from("shipments").delete().eq("id",id);if(error)throw error;await load()}
+ }catch(e){showError("Shipment action failed",e)}
+});
+init();
+</script>
+</body></html>
