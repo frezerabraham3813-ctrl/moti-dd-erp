@@ -113,7 +113,8 @@
     async function load() {
       const { data, error } = await db.from("shipments").select("*").order("serial_no", { ascending: false });
       if (error) return msg(t("error") + " " + error.message);
-      rows = data;
+      // Paid (reported) shipments disappear for the view-only admin; the manager still sees them, marked "Paid"
+      rows = ADMIN ? (data || []).filter(r => !r.reported) : (data || []);
       render();
       if (VIEW) drawReport();
     }
@@ -126,7 +127,8 @@
 
     function render() {
       const mgr = isManager(ME);
-      $("totals").textContent = t("total") + ": " + fmt(rows.reduce((s, r) => s + Number(r.amount), 0)) + " birr";
+      const sumOf = R => fmt(R.reduce((s, r) => s + Number(r.amount), 0));
+      $("totals").textContent = t("total") + ": " + sumOf(rows) + " birr" + (ADMIN ? "" : " · " + t("owed") + ": " + sumOf(rows.filter(r => !r.reported)) + " birr");
 
       if (VIEW) {
         const open = rows.filter(r => !r.reported).reduce((s, r) => s + Number(r.amount), 0);
@@ -138,7 +140,7 @@
         if (ADMIN) $("alert").insertAdjacentHTML("afterbegin", `<div class="ro-note">${t("viewOnly")}</div>`);
       }
 
-      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? [] : ["actions"]);
+      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? [] : ["paidCol", "actions"]);
       $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
 
       $("tbody").innerHTML = rows.length ? rows.map(r => {
@@ -146,6 +148,9 @@
         // "I received it": the receiving engineer (old records without a receiver: the sender), or the manager
         const canReceive = r.status === "sent" && (mgr || r.receiver_id === ME.id || (!r.receiver_id && r.engineer_id === ME.id));
         if (canReceive) buttons.push(`<button data-act="recv" data-id="${r.id}">${t("markReceived")}</button>`);
+        // Mark paid: the admin stops seeing it; Undo puts it back
+        if (mgr) buttons.push(r.reported ? `<button class="secondary" data-act="unpaid" data-id="${r.id}">${t("undoPaid")}</button>`
+                                         : `<button data-act="paid" data-id="${r.id}">${t("markPaid")}</button>`);
         if (mgr) buttons.push(`<button class="secondary" data-act="edit" data-id="${r.id}">${t("edit")}</button>`, `<button class="secondary" data-act="del" data-id="${r.id}">${t("del")}</button>`);
         // Pending timer counts from the time the item was sent, until it is received
         const timer = r.status === "received" ? "" : pendingBadge(r.sent_at);
@@ -154,7 +159,7 @@
           <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
           <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
           <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td>
-          <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td>${buttons.join("")}</td>`}</tr>`;
+          <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td><span class="badge ${r.reported ? "paid" : "unpaid"}">${t(r.reported ? "paidYes" : "paidNo")}</span></td><td>${buttons.join("")}</td>`}</tr>`;
       }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
     }
 
@@ -204,6 +209,7 @@
         "#": r.serial_no, [t("dateTime")]: new Date(r.sent_at).toLocaleString("en-GB", { timeZone: TZ }), [t("sender")]: senderOf(r), [t("receiver")]: r.receiver_name || "",
         [t("from")]: r.from_place, [t("to")]: r.to_place, [t("itemType")]: r.item_type, [t("quantity")]: r.quantity,
         [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("status")]: status(r),
+        ...(ADMIN ? {} : { [t("paidCol")]: t(r.reported ? "paidYes" : "paidNo") }),
       }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sum), t("sheetSummary"));
@@ -242,7 +248,12 @@
       const b = e.target.closest("button[data-act]");
       if (!b) return;
       const id = b.dataset.id, row = rows.find(r => r.id === id);
-      if (b.dataset.act === "recv") {
+      if (b.dataset.act === "paid" || b.dataset.act === "unpaid") {
+        b.disabled = true;
+        const { error } = await db.from("shipments").update({ reported: b.dataset.act === "paid" }).eq("id", id);
+        if (error) return alert(t("error") + " " + error.message);
+        load();
+      } else if (b.dataset.act === "recv") {
         await db.rpc("confirm_received", { p_id: id });
         load(); refreshBell();
       } else if (b.dataset.act === "edit") {

@@ -1,5 +1,6 @@
 // Words for the new dashboard and the phone top bar. Loaded by js/common.js. Edit words here.
 Object.assign(TEXT.en, {
+  markPaid: "Mark paid", undoPaid: "Undo paid", paidCol: "Paid", paidYes: "Paid", paidNo: "Unpaid", owed: "owed",
   scoreThisWeek: "Score this week", seeRanking: "See full ranking", attMonth: "Attendance this month", lateMinTotal: "{n} min late in total",
   workMonth: "Work this month", shipSentN: "Shipments sent", shipRecvN: "Shipments received", shipAmount: "Amount sent (birr)", spareMadeN: "Spare requests made",
   recentDays: "Last days", noRecord: "No record", personNotFound: "This person was not found.", backTeam: "Back to team",
@@ -15,6 +16,7 @@ Object.assign(TEXT.en, {
   thisMonth: "This month", myShipments: "My shipments", forMe: "Waiting for me to receive",
 });
 Object.assign(TEXT.am, {
+  markPaid: "ተከፍሏል በል", undoPaid: "ክፍያውን መልስ", paidCol: "ክፍያ", paidYes: "ተከፍሏል", paidNo: "አልተከፈለም", owed: "ያልተከፈለ",
   scoreThisWeek: "የዚህ ሳምንት ነጥብ", seeRanking: "ሙሉ ደረጃውን ይመልከቱ", attMonth: "የዚህ ወር ክትትል", lateMinTotal: "በአጠቃላይ {n} ደቂቃ ያረፈዱ",
   workMonth: "የዚህ ወር ሥራ", shipSentN: "የላኳቸው እቃዎች", shipRecvN: "የተቀበሏቸው እቃዎች", shipAmount: "የተላከ ገንዘብ (ብር)", spareMadeN: "የጠየቋቸው ስፔሮች",
   recentDays: "ያለፉት ቀናት", noRecord: "መዝገብ የለም", personNotFound: "ሰውየው አልተገኘም።", backTeam: "ወደ ቡድኑ ተመለስ",

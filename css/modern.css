@@ -238,3 +238,8 @@ a.person:hover { color: var(--main); border-bottom-style: solid; }
 #personView .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 640px) { .person-head { text-align: left; } .person-score { text-align: left; width: 100%; } }
 [data-theme=dark] .person-score b { color: #8be3b5; } [data-theme=dark] .person-score.mid b { color: #ffd98a; } [data-theme=dark] .person-score.low b { color: #ffb4b4; }
+
+/* Shipments: paid / unpaid */
+.badge.paid { background: #d9f2e3; color: #17784a; }
+.badge.unpaid { background: #fff3cd; color: #8a5b00; }
+[data-theme=dark] .badge.paid { background: #163a2a; color: #8be3b5; } [data-theme=dark] .badge.unpaid { background: #3d3112; color: #ffd98a; }

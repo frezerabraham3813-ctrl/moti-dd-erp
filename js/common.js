@@ -73,6 +73,9 @@ const HERO = { "dashboard.html": ["atm", "dashboard"], "shipments.html": ["part"
   "performance.html": ["atm", "performance"], "analysis.html": ["part", "analysis"], "profile.html": ["itm", "profile"] };
 
 // Top bar with menu, notifications, language switch and logout. Needs <header id="header"></header> in the page.
+// Paid (reported) shipments are hidden from the view-only admin everywhere
+function hidePaid(q) { return CUR && CUR.role === "admin" ? q.eq("reported", false) : q; }
+
 // A person's name that opens their profile. Managers/admins: anyone. Engineers: only themselves.
 let CUR = null;
 function personLink(id, name) {

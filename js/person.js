@@ -17,8 +17,8 @@ async function showPerson(id) {
   const [people, att, sent, recv, spare, adj, set] = await Promise.all([
     db.rpc("list_profiles"),
     db.from("attendance").select("*").eq("user_id", id).gte("day", from).order("day", { ascending: false }),
-    db.from("shipments").select("amount, sent_at").eq("engineer_id", id).gte("sent_at", m1 + "T00:00:00+03:00"),
-    db.from("shipments").select("id", { count: "exact", head: true }).eq("receiver_id", id).eq("status", "received").gte("sent_at", m1 + "T00:00:00+03:00"),
+    hidePaid(db.from("shipments").select("amount, sent_at").eq("engineer_id", id).gte("sent_at", m1 + "T00:00:00+03:00")),
+    hidePaid(db.from("shipments").select("id", { count: "exact", head: true }).eq("receiver_id", id).eq("status", "received").gte("sent_at", m1 + "T00:00:00+03:00")),
     db.from("spare_requests").select("requested_at, status").eq("requester_id", id).gte("requested_at", from + "T00:00:00+03:00"),
     db.from("performance_adjustments").select("points").eq("engineer_id", id).gte("adjustment_date", wFrom).lte("adjustment_date", wTo),
     db.from("performance_settings").select("weekly_spare_request_limit").maybeSingle(),

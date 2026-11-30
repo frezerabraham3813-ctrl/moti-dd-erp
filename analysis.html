@@ -72,10 +72,10 @@
       if (!from || !to || from > to) return;
       const [att, ship, spare, eng, pShip, pSpare] = await Promise.all([
         db.from("attendance").select("user_id, day, status").gte("day", from).lte("day", to),
-        db.from("shipments").select("amount, sent_at, pay_source, status").gte("sent_at", from + "T00:00:00+03:00").lte("sent_at", to + "T23:59:59+03:00"),
+        hidePaid(db.from("shipments").select("amount, sent_at, pay_source, status").gte("sent_at", from + "T00:00:00+03:00").lte("sent_at", to + "T23:59:59+03:00")),
         db.from("spare_requests").select("*").gte("requested_at", from + "T00:00:00+03:00").lte("requested_at", to + "T23:59:59+03:00"),
         db.from("profiles").select("id, full_name").eq("role", "engineer"),
-        db.from("shipments").select("*").eq("status", "sent").order("sent_at"),
+        hidePaid(db.from("shipments").select("*").eq("status", "sent")).order("sent_at"),
         db.from("spare_requests").select("*").eq("status", "pending").order("requested_at"),
       ]);
       const A = att.data || [], S = ship.data || [], R = spare.data || [];
