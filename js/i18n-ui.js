@@ -29,4 +29,12 @@ Object.assign(TEXT.am, {
   oldestWaiting: "ረጅም ጊዜ የጠበቁ", birrIn14: "ባለፉት 14 ቀናት {n} ብር", markNow: "ክትትል ሙላ",
   thisMonth: "በዚህ ወር", myShipments: "የእኔ እቃዎች", forMe: "እንድቀበል የሚጠብቁ",
 });
+Object.assign(TEXT.en, {
+  deleteUser: "Delete", userDeleted: "{name} was deleted.",
+  deleteUserConfirm: "Delete {name}?\n\nThey can never log in again and will disappear from this list. Their past attendance, shipments and reports stay.",
+});
+Object.assign(TEXT.am, {
+  deleteUser: "ሰርዝ", userDeleted: "{name} ተሰርዟል።",
+  deleteUserConfirm: "{name} ይሰረዝ?\n\nዳግመኛ መግባት አይችሉም፤ ከዚህ ዝርዝርም ይጠፋሉ። ያለፉት ክትትል፣ እቃዎች እና ሪፖርቶች ይቀመጣሉ።",
+});
 window.__ui = true;

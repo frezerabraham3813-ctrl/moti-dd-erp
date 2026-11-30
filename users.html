@@ -71,7 +71,8 @@
     async function load() {
       const p = await db.from("profiles").select("*").order("created_at");
       const r = await db.from("password_requests").select("*").eq("status", "pending").order("created_at");
-      people = p.data || []; requests = r.data || [];
+      people = (p.data || []).filter(u => !String(u.username || "").startsWith("deleted-"));   // deleted people are hidden
+      requests = r.data || [];
       render();
     }
 
@@ -80,7 +81,8 @@
       $("tbody").innerHTML = people.map(u => `<tr>
         <td>${esc(u.username)}</td><td>${personLink(u.id, u.full_name)}</td><td>${t(u.role)}</td><td>${u.active ? t("yes") : t("no")}</td>
         <td><button data-act="pw" data-u="${esc(u.username)}">${t("setPassword")}</button>
-        ${u.id !== ME.id ? `<button class="secondary" data-act="toggle" data-id="${u.id}">${u.active ? t("deactivate") : t("activate")}</button>` : ""}</td></tr>`).join("");
+        ${u.id !== ME.id ? `<button class="secondary" data-act="toggle" data-id="${u.id}">${u.active ? t("deactivate") : t("activate")}</button>
+        <button class="danger" data-act="delete" data-id="${u.id}">${t("deleteUser")}</button>` : ""}</td></tr>`).join("");
 
       $("requests").innerHTML = requests.length ? `<table><tbody>${requests.map(q => `<tr>
         <td>${esc(q.username)}</td><td>${esc(new Date(q.created_at).toLocaleString())}</td>
@@ -111,6 +113,12 @@
           await api({ action: "setpassword", username: b.dataset.u, password: pw });
           if (act === "approve") await db.from("password_requests").update({ status: "approved" }).eq("id", b.dataset.id);
           alert(t("done"));
+        } else if (act === "delete") {
+          const u = people.find(p => p.id === b.dataset.id);
+          if (!confirm(t("deleteUserConfirm", { name: u.full_name }))) return;
+          b.disabled = true;
+          await api({ action: "delete", user_id: u.id });
+          msg(t("userDeleted", { name: u.full_name }), true);
         } else if (act === "reject") {
           await db.from("password_requests").update({ status: "rejected" }).eq("id", b.dataset.id);
         }
