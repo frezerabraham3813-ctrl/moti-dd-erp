@@ -140,7 +140,7 @@
         if (ADMIN) $("alert").insertAdjacentHTML("afterbegin", `<div class="ro-note">${t("viewOnly")}</div>`);
       }
 
-      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? [] : ["paidCol", "actions"]);
+      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? ["actions"] : ["paidCol", "actions"]);
       $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
 
       $("tbody").innerHTML = rows.length ? rows.map(r => {
@@ -148,9 +148,9 @@
         // "I received it": the receiving engineer (old records without a receiver: the sender), or the manager
         const canReceive = r.status === "sent" && (mgr || r.receiver_id === ME.id || (!r.receiver_id && r.engineer_id === ME.id));
         if (canReceive) buttons.push(`<button data-act="recv" data-id="${r.id}">${t("markReceived")}</button>`);
-        // Mark paid: the admin stops seeing it; Undo puts it back
-        if (mgr) buttons.push(r.reported ? `<button class="secondary" data-act="unpaid" data-id="${r.id}">${t("undoPaid")}</button>`
-                                         : `<button data-act="paid" data-id="${r.id}">${t("markPaid")}</button>`);
+        // Mark paid: only the admin; the shipment then disappears from the admin's list. The manager can undo it.
+        if (ADMIN) buttons.push(`<button data-act="paid" data-id="${r.id}">${t("markPaid")}</button>`);
+        if (mgr && r.reported) buttons.push(`<button class="secondary" data-act="unpaid" data-id="${r.id}">${t("undoPaid")}</button>`);
         if (mgr) buttons.push(`<button class="secondary" data-act="edit" data-id="${r.id}">${t("edit")}</button>`, `<button class="secondary" data-act="del" data-id="${r.id}">${t("del")}</button>`);
         // Pending timer counts from the time the item was sent, until it is received
         const timer = r.status === "received" ? "" : pendingBadge(r.sent_at);
@@ -159,7 +159,7 @@
           <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
           <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
           <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td>
-          <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td><span class="badge ${r.reported ? "paid" : "unpaid"}">${t(r.reported ? "paidYes" : "paidNo")}</span></td><td>${buttons.join("")}</td>`}</tr>`;
+          <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td><span class="badge ${r.reported ? "paid" : "unpaid"}">${t(r.reported ? "paidYes" : "paidNo")}</span></td>`}<td>${buttons.join("")}</td></tr>`;
       }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
     }
 
@@ -249,9 +249,17 @@
       if (!b) return;
       const id = b.dataset.id, row = rows.find(r => r.id === id);
       if (b.dataset.act === "paid" || b.dataset.act === "unpaid") {
+        const paid = b.dataset.act === "paid";
+        if (paid && !confirm(t("markPaidConfirm", { n: row.serial_no, amount: fmt(row.amount) }))) return;
         b.disabled = true;
-        const { error } = await db.from("shipments").update({ reported: b.dataset.act === "paid" }).eq("id", id);
-        if (error) return alert(t("error") + " " + error.message);
+        try {
+          const { data: { session } } = await db.auth.getSession();
+          const res = await fetch("/api/shipment-paid", { method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+            body: JSON.stringify({ id, paid }) });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(out.error || t("error"));
+        } catch (err) { b.disabled = false; return alert(err.message); }
         load();
       } else if (b.dataset.act === "recv") {
         await db.rpc("confirm_received", { p_id: id });

@@ -39,4 +39,6 @@ Object.assign(TEXT.am, {
   deleteUser: "ሰርዝ", userDeleted: "{name} ተሰርዟል።",
   deleteUserConfirm: "{name} ይሰረዝ?\n\nዳግመኛ መግባት አይችሉም፤ ከዚህ ዝርዝርም ይጠፋሉ። ያለፉት ክትትል፣ እቃዎች እና ሪፖርቶች ይቀመጣሉ።",
 });
+Object.assign(TEXT.en, { markPaidConfirm: "Mark shipment #{n} ({amount} birr) as paid?\n\nIt will disappear from your list." });
+Object.assign(TEXT.am, { markPaidConfirm: "እቃ ቁጥር {n} ({amount} ብር) ተከፍሏል ይባል?\n\nከዝርዝርዎ ይጠፋል።" });
 window.__ui = true;
