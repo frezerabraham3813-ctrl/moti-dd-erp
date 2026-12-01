@@ -46,6 +46,7 @@
       show("");
       const { error } = await db.auth.signInWithPassword({ email: toEmail($("username").value), password: $("password").value });
       if (error) return show(t("wrongLogin"));
+      await db.rpc("ping_presence", { p_login: true });   // saves login time + tells the managers
       location.href = "dashboard.html";
     };
 

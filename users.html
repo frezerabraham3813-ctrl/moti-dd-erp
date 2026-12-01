@@ -41,7 +41,7 @@
   <script src="js/common.js"></script>
   <script>
     const $ = id => document.getElementById(id);
-    let ME, people = [], requests = [];
+    let ME, people = [], requests = [], presence = {};
     const msg = (text, ok) => { $("msg").textContent = text || ""; $("msg").className = "msg" + (ok ? " ok" : ""); };
 
     (async () => {
@@ -53,6 +53,7 @@
       opts[0].textContent = t("engineer"); opts[1].textContent = t("manager"); opts[2].textContent = t("admin") + " (" + t("viewOnly") + ")";
       translatePage();
       load();
+      setInterval(load, 30000);   // online / offline refreshes by itself
     })();
 
     // Calls our small server function (needed because creating users requires a secret key)
@@ -71,15 +72,23 @@
     async function load() {
       const p = await db.from("profiles").select("*").order("created_at");
       const r = await db.from("password_requests").select("*").eq("status", "pending").order("created_at");
+      const pr = await db.rpc("list_presence");   // needs 07_presence.sql; if missing, the columns just show "offline"
+      presence = {}; (pr.data || []).forEach(x => (presence[x.id] = x));
       people = (p.data || []).filter(u => !String(u.username || "").startsWith("deleted-"));   // deleted people are hidden
       requests = r.data || [];
       render();
     }
 
+    // Online = the page was open in the last 2.5 minutes
+    const isOnline = id => { const p = presence[id]; return !!(p && p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 150000); };
+    const whenText = x => x ? esc(new Date(x).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB")) : "—";
+
     function render() {
-      $("thead").innerHTML = "<tr>" + ["username", "fullName", "role", "active", "actions"].map(c => `<th>${t(c)}</th>`).join("") + "</tr>";
+      $("thead").innerHTML = "<tr>" + ["username", "fullName", "role", "active", "online", "lastLogin", "actions"].map(c => `<th>${t(c)}</th>`).join("") + "</tr>";
       $("tbody").innerHTML = people.map(u => `<tr>
         <td>${esc(u.username)}</td><td>${personLink(u.id, u.full_name)}</td><td>${t(u.role)}</td><td>${u.active ? t("yes") : t("no")}</td>
+        <td>${isOnline(u.id) ? `<span style="color:#16a34a">● ${t("online")}</span>` : `<span style="color:#94a3b8">○ ${t("offline")}</span>`}</td>
+        <td>${whenText(presence[u.id] && presence[u.id].last_login)}</td>
         <td><button data-act="pw" data-u="${esc(u.username)}">${t("setPassword")}</button>
         ${u.id !== ME.id ? `<button class="secondary" data-act="toggle" data-id="${u.id}">${u.active ? t("deactivate") : t("activate")}</button>
         <button class="danger" data-act="delete" data-id="${u.id}">${t("deleteUser")}</button>` : ""}</td></tr>`).join("");
