@@ -11,6 +11,7 @@ Object.assign(TEXT.en, {
   attRate: "Attendance rate", shipTotal: "Shipments (birr)", spareYes: "Spare requests answered Yes", pendingShip: "Shipments waiting to be received", pendingSpare: "Spare requests waiting for an answer",
   byBank: "Spare requests by bank", topItems: "Most requested items", perEngineer: "Spare requests per engineer", attTrend: "Attendance per day", payMix: "Paid from",
   downloadAnalysis: "Download analysis (Excel)", overall: "Overall analysis", noPending: "Nothing is waiting.", sheetPending: "Pending", sheetBank: "Bank - Branch",
+  n_user_login: "{name} logged in.", online: "Online", offline: "Offline", lastLogin: "Last login",
 });
 Object.assign(TEXT.am, {
   performance: "አፈጻጸም", analysis: "ትንተና", profile: "የእኔ ፕሮፋይል", period: "ጊዜ", weekly: "ሳምንታዊ (ቅዳሜ – አርብ)", monthly: "ወርሃዊ",
@@ -24,5 +25,6 @@ Object.assign(TEXT.am, {
   attRate: "የመገኘት መጠን", shipTotal: "የእቃ ክፍያ (ብር)", spareYes: "«አዎ» የተባሉ የስፔር ጥያቄዎች", pendingShip: "ተቀባይ የሚጠብቁ እቃዎች", pendingSpare: "ምላሽ የሚጠብቁ የስፔር ጥያቄዎች",
   byBank: "የስፔር ጥያቄ በባንክ", topItems: "ብዙ የተጠየቁ እቃዎች", perEngineer: "የስፔር ጥያቄ በኢንጂነር", attTrend: "የዕለት ክትትል", payMix: "የተከፈለው ከ",
   downloadAnalysis: "ትንተና አውርድ (Excel)", overall: "አጠቃላይ ትንተና", noPending: "የሚጠብቅ ነገር የለም።", sheetPending: "በመጠባበቅ ላይ", sheetBank: "ባንክ - ቅርንጫፍ",
+  n_user_login: "{name} ገብቷል።", online: "ኦንላይን", offline: "ኦፍላይን", lastLogin: "የመጨረሻ መግቢያ",
 });
 window.__r3 = true;

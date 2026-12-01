@@ -13,6 +13,7 @@ Object.assign(TEXT.en, {
   n_spare_approved: "{name} said YES to your spare part request: {item} x {qty}.",
   n_spare_rejected: "{name} said NO to your spare part request: {item} x {qty}. {note}",
   n_ship_received: "Received! {name} confirmed they received your shipment #{serial}.",
+  n_user_login: "{name} logged in.", online: "Online", offline: "Offline", lastLogin: "Last login",
 });
 Object.assign(TEXT.am, {
   paySource: "የተከፈለው ከ", pay_self: "ከራስ (Self pay)", pay_petty_cash: "ከፔቲ ካሽ",
@@ -27,5 +28,6 @@ Object.assign(TEXT.am, {
   n_spare_approved: "{name} ለጠየቁት ስፔር ፓርት ({item} x {qty}) «አዎ አለኝ» ብሏል።",
   n_spare_rejected: "{name} ለጠየቁት ስፔር ፓርት ({item} x {qty}) «የለም» ብሏል። {note}",
   n_ship_received: "ተቀብሏል! {name} የላኩትን እቃ #{serial} መቀበሉን አረጋግጧል።",
+  n_user_login: "{name} ገብቷል።", online: "ኦንላይን", offline: "ኦፍላይን", lastLogin: "የመጨረሻ መግቢያ",
 });
 window.__r1 = true;
