@@ -66,6 +66,7 @@
       ["from_place", "from", "text", true], ["to_place", "to", "text", true], ["item_type", "itemType", "text", true],
       ["quantity", "quantity", "number"], ["amount", "amount", "number"],
       ["pay_source", "paySource", "select"],   // self pay or petty cash
+      ["comment", "comment", "textarea"],     // optional note
     ];
     const PALETTE = ["#5081bc", "#25b36a", "#f0b429", "#ea6a6a", "#8e6ed8", "#3bbfae", "#e58a3c", "#7a8aa0"];
     let ME, VIEW, ADMIN, rows = [], engineers = [], editingId = null, charts = [];
@@ -88,6 +89,8 @@
           <option value="">${t("selectOne")}</option>${engineers.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join("")}</select></div>`;
         $("fields").innerHTML = receiverBox + FIELDS.map(([k, l, type]) => type === "select"
           ? `<div><label for="f_${k}">${t(l)}</label><select id="f_${k}"><option value="self">${t("pay_self")}</option><option value="petty_cash">${t("pay_petty_cash")}</option></select></div>`
+          : type === "textarea"
+          ? `<div style="grid-column:1/-1"><label for="f_${k}">${t(l)}</label><textarea id="f_${k}" rows="2" maxlength="500" placeholder="${t("commentHint")}"></textarea></div>`
           : `<div><label for="f_${k}">${t(l)}</label><input id="f_${k}" type="${type}" ${type === "number" ? 'min="0" step="any" inputmode="decimal"' : ""}></div>`).join("");
         resetForm();
       }
@@ -140,7 +143,7 @@
         if (ADMIN) $("alert").insertAdjacentHTML("afterbegin", `<div class="ro-note">${t("viewOnly")}</div>`);
       }
 
-      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "status"].concat(ADMIN ? ["actions"] : ["paidCol", "actions"]);
+      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "comment", "status"].concat(ADMIN ? ["actions"] : ["paidCol", "actions"]);
       $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
 
       $("tbody").innerHTML = rows.length ? rows.map(r => {
@@ -158,7 +161,7 @@
           <td>${r.serial_no}</td><td>${esc(new Date(r.sent_at).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB"))}</td>
           <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
           <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
-          <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td>
+          <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td><td style="min-width:140px;white-space:pre-wrap">${esc(r.comment)}</td>
           <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td><span class="badge ${r.reported ? "paid" : "unpaid"}">${t(r.reported ? "paidYes" : "paidNo")}</span></td>`}<td>${buttons.join("")}</td></tr>`;
       }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
     }
@@ -208,7 +211,7 @@
       const details = R.map(r => ({
         "#": r.serial_no, [t("dateTime")]: new Date(r.sent_at).toLocaleString("en-GB", { timeZone: TZ }), [t("sender")]: senderOf(r), [t("receiver")]: r.receiver_name || "",
         [t("from")]: r.from_place, [t("to")]: r.to_place, [t("itemType")]: r.item_type, [t("quantity")]: r.quantity,
-        [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("status")]: status(r),
+        [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("comment")]: r.comment || "", [t("status")]: status(r),
         ...(ADMIN ? {} : { [t("paidCol")]: t(r.reported ? "paidYes" : "paidNo") }),
       }));
       const wb = XLSX.utils.book_new();
