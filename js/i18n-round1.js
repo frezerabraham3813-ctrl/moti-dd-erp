@@ -29,3 +29,7 @@ Object.assign(TEXT.am, {
   n_ship_received: "ተቀብሏል! {name} የላኩትን እቃ #{serial} መቀበሉን አረጋግጧል።",
 });
 window.__r1 = true;
+
+// Shipment comment (optional note)
+Object.assign(TEXT.en, { comment: "Comment", commentHint: "Optional note (if any)" });
+Object.assign(TEXT.am, { comment: "አስተያየት (Comment)", commentHint: "ካለ ያስገቡ (አማራጭ)" });
