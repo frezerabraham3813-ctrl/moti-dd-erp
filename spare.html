@@ -57,6 +57,8 @@
       ["bank", "bank", "text", true], ["branch", "branch", "text", true],
       ["item_type", "itemType", "text", true], ["quantity", "quantity", "number"],
       ["requested_at", "requestedAt", "datetime-local"],
+      ["payer_name", "payerName", "text"],      // the person who paid
+      ["comment", "comment", "textarea"],
     ];
     let ME, MGR, ADMIN, VIEW, rows = [], engineers = [], editingId = null;
 
@@ -73,7 +75,7 @@
         engineers = (eng || []).filter(e => e.id !== ME.id);
         $("fields").innerHTML = `<div><label for="f_recipient_id">${t("askedPerson")}</label><select id="f_recipient_id">
           <option value="">${t("selectOne")}</option>${engineers.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join("")}</select></div>` +
-          FIELDS.map(([k, l, type]) => `<div><label for="f_${k}">${t(l)}</label><input id="f_${k}" type="${type}" ${type === "number" ? 'min="1" step="1" inputmode="numeric"' : ""}></div>`).join("");
+          FIELDS.map(([k, l, type]) => type === "textarea" ? `<div><label for="f_${k}">${t(l)}</label><textarea id="f_${k}" rows="2" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #c9d6e8;font:inherit"></textarea></div>` : `<div><label for="f_${k}">${t(l)}</label><input id="f_${k}" type="${type}" ${type === "number" ? 'min="1" step="1" inputmode="numeric"' : ""}></div>`).join("");
         resetForm();
       }
       if (VIEW) { $("reportCard").hidden = false; $("rTo").value = dayOf(new Date()); $("rFrom").value = addDays($("rTo").value, -29); }
@@ -100,7 +102,7 @@
     }
 
     function render() {
-      const cols = ["#", "requestedAt", "requester", "askedPerson", "bank", "branch", "itemType", "quantity", "status"].concat(ADMIN ? [] : ["actions"]);
+      const cols = ["#", "requestedAt", "requester", "askedPerson", "bank", "branch", "itemType", "quantity", "payerName", "comment", "status"].concat(ADMIN ? [] : ["actions"]);
       $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
       $("tbody").innerHTML = rows.length ? rows.map(r => {
         const b = [];
@@ -112,6 +114,7 @@
         const timer = r.status === "pending" ? pendingBadge(r.requested_at) : "";   // counts from the time it was requested
         return `<tr><td>${r.serial_no}</td><td>${esc(when(r.requested_at))}</td><td>${personLink(r.requester_id, r.requester_name)}</td><td>${personLink(r.recipient_id, r.recipient_name)}</td>
           <td>${esc(r.bank)}</td><td>${esc(r.branch)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
+          <td>${esc(r.payer_name)}</td><td style="white-space:pre-wrap;min-width:140px">${esc(r.comment)}</td>
           <td><span class="badge ${r.status}">${t("sp_" + r.status)}</span>${timer}${r.response_note ? `<br><small>${esc(r.response_note)}</small>` : ""}</td>
           ${ADMIN ? "" : `<td>${b.join(" ")}</td>`}</tr>`;
       }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
@@ -134,9 +137,11 @@
         ({ error } = await db.from("spare_requests").update({
           recipient_id: rid, recipient_name: engineers.find(e => e.id === rid)?.full_name || null,
           bank: v.bank, branch: v.branch, item_type: v.item_type, quantity: v.quantity, requested_at: at,
+          payer_name: v.payer_name || null, comment: v.comment || null,
         }).eq("id", editingId));
       } else {
-        ({ error } = await db.rpc("create_spare_request", { p_to: rid, p_bank: v.bank, p_branch: v.branch, p_item: v.item_type, p_qty: v.quantity, p_at: at }));
+        ({ error } = await db.rpc("create_spare_request_v2", { p_to: rid, p_bank: v.bank, p_branch: v.branch, p_item: v.item_type, p_qty: v.quantity, p_at: at,
+          p_payer: v.payer_name || null, p_comment: v.comment || null }));
       }
       if (error) return msg(t("error") + " " + error.message);
       resetForm(); msg(t("saved"), true); load();
@@ -193,7 +198,7 @@
       const details = R.map(r => ({
         "#": r.serial_no, [t("requestedAt")]: new Date(r.requested_at).toLocaleString("en-GB", { timeZone: TZ }),
         [t("requester")]: r.requester_name, [t("askedPerson")]: r.recipient_name, [t("bank")]: r.bank, [t("branch")]: r.branch,
-        [t("itemType")]: r.item_type, [t("quantity")]: r.quantity, [t("status")]: t("sp_" + r.status),
+        [t("itemType")]: r.item_type, [t("quantity")]: r.quantity, [t("payerName")]: r.payer_name || "", [t("comment")]: r.comment || "", [t("status")]: t("sp_" + r.status),
         [t("answeredAt")]: r.responded_at ? new Date(r.responded_at).toLocaleString("en-GB", { timeZone: TZ }) : "", [t("reason")]: r.response_note || "",
       }));
       const wb = XLSX.utils.book_new();
