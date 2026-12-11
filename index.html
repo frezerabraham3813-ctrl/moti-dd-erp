@@ -46,6 +46,8 @@
       show("");
       const { error } = await db.auth.signInWithPassword({ email: toEmail($("username").value), password: $("password").value });
       if (error) return show(t("wrongLogin"));
+      // Tell the manager who logged in (name + time). A failure here must never block the login.
+      try { await db.rpc("log_login"); } catch (_) {}
       location.href = "dashboard.html";
     };
 
