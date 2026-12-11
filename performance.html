@@ -118,8 +118,8 @@
       render();
     }
 
-    const label = s => s >= 90 ? t("excellent") : s >= 75 ? t("good") : s >= 60 ? t("fair") : t("low");
-    const cls = s => s >= 75 ? "" : s >= 60 ? "mid" : "low";
+    const label = s => s >= 96 ? t("excellent") : s >= 90 ? t("veryGood") : s >= 86 ? t("good") : s >= 70 ? t("belowStandard") : t("badScore");
+    const cls = s => s <= 69 ? "low" : s <= 85 ? "mid" : "";
     const medal = i => ["🥇", "🥈", "🥉"][i] || String(i + 1);
     const chip = (text, kind = "") => `<span class="chip ${kind}">${esc(text)}</span>`;
     const nice = d => new Date(d + "T12:00:00Z").toLocaleDateString(getLang() === "am" ? "am-ET" : "en-GB", { weekday: "short", day: "numeric", month: "short" });

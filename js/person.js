@@ -34,8 +34,8 @@ async function showPerson(id) {
   const reqW = (spare.data || []).filter(r => inWeek(new Date(r.requested_at).toLocaleDateString("en-CA", { timeZone: TZ }))).length, extra = Math.max(0, reqW - limit);
   const pts = (adj.data || []).reduce((x, r) => x + Number(r.points), 0);
   const score = Math.max(0, Math.min(100, 100 - 5 * absent - 2 * late - 2 * extra + pts));
-  const label = score >= 90 ? t("excellent") : score >= 75 ? t("good") : score >= 60 ? t("fair") : t("low");
-  const cls = score >= 75 ? "" : score >= 60 ? "mid" : "low";
+  const label = score >= 96 ? t("excellent") : score >= 90 ? t("veryGood") : score >= 86 ? t("good") : score >= 70 ? t("belowStandard") : t("badScore");
+  const cls = score <= 69 ? "low" : score <= 85 ? "mid" : "";
   const why = [absent && chip(t("absentN", { n: absent }) + "  −" + 5 * absent, "bad"), late && chip(t("lateN", { n: late, m: W.reduce((x, r) => x + lateMins(r), 0) }) + "  −" + 2 * late, "warn"),
     extra && chip(t("extraN", { n: extra }) + "  −" + 2 * extra, "warn"), pts && chip(t("manualN", { n: (pts > 0 ? "+" : "") + pts }), pts > 0 ? "ok" : "bad")].filter(Boolean);
 
