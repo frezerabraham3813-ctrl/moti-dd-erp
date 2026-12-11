@@ -126,7 +126,9 @@ function renderHeader(profile) {
 
 // ----- Notifications (late, absent, leave, shipments, spare parts) - can be deleted after reading -----
 let NOTES = [], SEEN = null;
-const noteText = n => t("n_" + n.kind, { sender: "", note: "", ...(n.data || {}) });
+// {name} also works when the database saved the person as full_name or username (e.g. the login message)
+const noteText = n => { const d = n.data || {};
+  return t("n_" + n.kind, { sender: "", note: "", name: d.name ?? d.full_name ?? d.username ?? "", ...d }); };
 async function refreshBell() {
   const { data } = await db.from("notifications").select("*").order("created_at", { ascending: false }).limit(30);
   NOTES = data || [];
