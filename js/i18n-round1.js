@@ -13,6 +13,8 @@ Object.assign(TEXT.en, {
   n_spare_approved: "{name} said YES to your spare part request: {item} x {qty}.",
   n_spare_rejected: "{name} said NO to your spare part request: {item} x {qty}. {note}",
   n_ship_received: "Received! {name} confirmed they received your shipment #{serial}.",
+  payerName: "Payer name", comment: "Comment", prevPage: "Previous", nextPage: "Next", pageOf: "Page {p} of {n}",
+  n_user_login: "{name} logged in.",
 });
 Object.assign(TEXT.am, {
   paySource: "የተከፈለው ከ", pay_self: "ከራስ (Self pay)", pay_petty_cash: "ከፔቲ ካሽ",
@@ -27,9 +29,7 @@ Object.assign(TEXT.am, {
   n_spare_approved: "{name} ለጠየቁት ስፔር ፓርት ({item} x {qty}) «አዎ አለኝ» ብሏል።",
   n_spare_rejected: "{name} ለጠየቁት ስፔር ፓርት ({item} x {qty}) «የለም» ብሏል። {note}",
   n_ship_received: "ተቀብሏል! {name} የላኩትን እቃ #{serial} መቀበሉን አረጋግጧል።",
+  payerName: "የከፈለው ሰው ስም", comment: "አስተያየት", prevPage: "ያለፈው", nextPage: "ቀጣይ", pageOf: "ገጽ {p} ከ {n}",
+  n_user_login: "{name} ገብቷል (login አድርጓል)።",
 });
 window.__r1 = true;
-
-// Shipment comment (optional note)
-Object.assign(TEXT.en, { comment: "Comment", commentHint: "Optional note (if any)" });
-Object.assign(TEXT.am, { comment: "አስተያየት (Comment)", commentHint: "ካለ ያስገቡ (አማራጭ)" });
