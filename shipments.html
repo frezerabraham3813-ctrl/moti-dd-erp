@@ -44,6 +44,7 @@
       <h2 data-t="shipments"></h2>
       <p id="totals"></p>
       <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+      <p id="pager" style="display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap"></p>
     </div>
   </main>
 
@@ -66,8 +67,11 @@
       ["from_place", "from", "text", true], ["to_place", "to", "text", true], ["item_type", "itemType", "text", true],
       ["quantity", "quantity", "number"], ["amount", "amount", "number"],
       ["pay_source", "paySource", "select"],   // self pay or petty cash
-      ["comment", "comment", "textarea"],     // optional note
+      ["payer_name", "payerName", "text"],      // the person who paid
+      ["comment", "comment", "textarea"],
     ];
+    const PAGE_SIZE = 20;   // records per page in the table
+    let page = 1;
     const PALETTE = ["#5081bc", "#25b36a", "#f0b429", "#ea6a6a", "#8e6ed8", "#3bbfae", "#e58a3c", "#7a8aa0"];
     let ME, VIEW, ADMIN, rows = [], engineers = [], editingId = null, charts = [];
 
@@ -89,8 +93,7 @@
           <option value="">${t("selectOne")}</option>${engineers.map(e => `<option value="${e.id}">${esc(e.full_name)}</option>`).join("")}</select></div>`;
         $("fields").innerHTML = receiverBox + FIELDS.map(([k, l, type]) => type === "select"
           ? `<div><label for="f_${k}">${t(l)}</label><select id="f_${k}"><option value="self">${t("pay_self")}</option><option value="petty_cash">${t("pay_petty_cash")}</option></select></div>`
-          : type === "textarea"
-          ? `<div style="grid-column:1/-1"><label for="f_${k}">${t(l)}</label><textarea id="f_${k}" rows="2" maxlength="500" placeholder="${t("commentHint")}"></textarea></div>`
+          : type === "textarea" ? `<div><label for="f_${k}">${t(l)}</label><textarea id="f_${k}" rows="2" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #c9d6e8;font:inherit"></textarea></div>`
           : `<div><label for="f_${k}">${t(l)}</label><input id="f_${k}" type="${type}" ${type === "number" ? 'min="0" step="any" inputmode="decimal"' : ""}></div>`).join("");
         resetForm();
       }
@@ -143,10 +146,23 @@
         if (ADMIN) $("alert").insertAdjacentHTML("afterbegin", `<div class="ro-note">${t("viewOnly")}</div>`);
       }
 
-      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "plate", "voucher", "comment", "status"].concat(ADMIN ? ["actions"] : ["paidCol", "actions"]);
+      const cols = ["#", "dateTime", "sender", "receiver", "from", "to", "itemType", "quantity", "amount", "paySource", "payerName", "plate", "voucher", "comment", "status"].concat(ADMIN ? ["actions"] : ["paidCol", "actions"]);
       $("thead").innerHTML = "<tr>" + cols.map(c => `<th>${c === "#" ? "#" : t(c)}</th>`).join("") + "</tr>";
 
-      $("tbody").innerHTML = rows.length ? rows.map(r => {
+      // 20 records per page (newest first)
+      const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+      if (page > pages) page = pages;
+      const pageRows = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+      $("pager").innerHTML = pages > 1
+        ? `<button class="secondary" id="prevPg" ${page === 1 ? "disabled" : ""}>‹ ${t("prevPage")}</button>
+           <span>${t("pageOf", { p: page, n: pages })}</span>
+           <button class="secondary" id="nextPg" ${page === pages ? "disabled" : ""}>${t("nextPage")} ›</button>` : "";
+      if (pages > 1) {
+        $("prevPg").onclick = () => { page--; render(); $("thead").scrollIntoView({ behavior: "smooth" }); };
+        $("nextPg").onclick = () => { page++; render(); $("thead").scrollIntoView({ behavior: "smooth" }); };
+      }
+
+      $("tbody").innerHTML = pageRows.length ? pageRows.map(r => {
         const buttons = [];
         // "I received it": the receiving engineer (old records without a receiver: the sender), or the manager
         const canReceive = r.status === "sent" && (mgr || r.receiver_id === ME.id || (!r.receiver_id && r.engineer_id === ME.id));
@@ -161,7 +177,7 @@
           <td>${r.serial_no}</td><td>${esc(new Date(r.sent_at).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB"))}</td>
           <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
           <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
-          <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td><td style="min-width:140px;white-space:pre-wrap">${esc(r.comment)}</td>
+          <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.payer_name)}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td><td style="white-space:pre-wrap;min-width:140px">${esc(r.comment)}</td>
           <td><span class="badge ${r.status}">${statusLabel(r)}</span>${timer}</td>${ADMIN ? "" : `<td><span class="badge ${r.reported ? "paid" : "unpaid"}">${t(r.reported ? "paidYes" : "paidNo")}</span></td>`}<td>${buttons.join("")}</td></tr>`;
       }).join("") : `<tr><td colspan="${cols.length}">${t("noData")}</td></tr>`;
     }
@@ -211,7 +227,7 @@
       const details = R.map(r => ({
         "#": r.serial_no, [t("dateTime")]: new Date(r.sent_at).toLocaleString("en-GB", { timeZone: TZ }), [t("sender")]: senderOf(r), [t("receiver")]: r.receiver_name || "",
         [t("from")]: r.from_place, [t("to")]: r.to_place, [t("itemType")]: r.item_type, [t("quantity")]: r.quantity,
-        [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("comment")]: r.comment || "", [t("status")]: status(r),
+        [t("amount")]: Number(r.amount), [t("paySource")]: payLabel(r), [t("payerName")]: r.payer_name || "", [t("plate")]: r.plate_no || "", [t("voucher")]: r.voucher_no || "", [t("comment")]: r.comment || "", [t("status")]: status(r),
         ...(ADMIN ? {} : { [t("paidCol")]: t(r.reported ? "paidYes" : "paidNo") }),
       }));
       const wb = XLSX.utils.book_new();

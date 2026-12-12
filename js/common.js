@@ -1,3 +1,9 @@
+// Words used by the header on every page (some pages don't load i18n-round1.js)
+Object.assign(TEXT.en, { n_user_login: "{name} logged in.", online: "Online", onlineNow: "Online now: {n}",
+  onlineSince: "since {time}", noOnline: "No one else is online right now.", you: "you" });
+Object.assign(TEXT.am, { n_user_login: "{name} ገብቷል (login አድርጓል)።", online: "ኦንላይን", onlineNow: "አሁን ኦንላይን ያሉ፦ {n}",
+  onlineSince: "ከ{time} ጀምሮ", noOnline: "አሁን ሌላ ኦንላይን ያለ ሰው የለም።", you: "እርስዎ" });
+
 // Shared helpers used by every page: database connection, login check, header, notifications bell.
 // Round-3 words, the machine drawings and the modern look are loaded here, so every page gets them.
 if (!window.__r1) document.write('<script src="js/i18n-round1.js"><\/script>');
@@ -96,6 +102,7 @@ function renderHeader(profile) {
       <img src="img/logo-small.jpg" alt="Moti">
       <b>${t("appName")}</b>
       <a class="who" href="profile.html">${avatar(profile)}<span>${esc(profile.full_name)}${profile.role === "admin" ? ` <span class="role-pill">${t("admin")}</span>` : ""}</span></a>
+      ${canView(profile) ? `<button id="onlineBtn" class="secondary" aria-label="${esc(t("online"))}">🟢<span id="onlineN"></span></button>` : ""}
       <button id="bellBtn" class="secondary" aria-label="${esc(t("notifications"))}">🔔<span id="bellN"></span></button>
       <button id="moreBtn" class="secondary" aria-label="${esc(t("more"))}" aria-expanded="false">⋯</button>
       <div class="bar-extra" id="barExtra">
@@ -105,13 +112,23 @@ function renderHeader(profile) {
       </div>
     </div>
     <div id="notePanel" class="panel" hidden></div>
+    <div id="onlinePanel" class="panel" hidden></div>
     <nav>${links.map(([h, k]) => `<a href="${h}" class="${h === page ? "active" : ""}">${t(k)}</a>`).join("")}</nav>
     ${hero && typeof ART !== "undefined" ? `<div class="hero"><div><h1>${t(hero[1])}</h1><p>${t("loginSub")}</p></div><div class="art">${ART[hero[0]]()}</div></div>` : ""}`;
   const sel = document.getElementById("langSel");
   sel.value = getLang();
   sel.onchange = () => setLang(sel.value);
-  document.getElementById("logoutBtn").onclick = async () => { await db.auth.signOut(); location.href = "index.html"; };
-  document.getElementById("bellBtn").onclick = toggleBell;
+ document.getElementById("logoutBtn").onclick = async () => {
+  try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
+  // server ባይቀበልም session ከ browser ላይ ይጥፋ
+  Object.keys(localStorage)
+    .filter(k => k.startsWith("sb-"))
+    .forEach(k => localStorage.removeItem(k));
+  location.replace("index.html");
+}; 
+  document.getElementById("bellBtn").onclick = () => { document.getElementById("onlinePanel").hidden = true; toggleBell(); };
+  if (canView(profile)) document.getElementById("onlineBtn").onclick = toggleOnline;
+  startPresence(profile);
   document.getElementById("themeBtn").onclick = () => THEME.set(THEME.get() === "dark" ? "light" : "dark");
   document.getElementById("notePanel").onclick = onNoteClick;
   // Phone: theme / language / logout live behind the ⋯ button
@@ -126,7 +143,9 @@ function renderHeader(profile) {
 
 // ----- Notifications (late, absent, leave, shipments, spare parts) - can be deleted after reading -----
 let NOTES = [], SEEN = null;
-const noteText = n => t("n_" + n.kind, { sender: "", note: "", ...(n.data || {}) });
+// {name} also works when the database saved the person as full_name or username (e.g. the login message)
+const noteText = n => { const d = n.data || {};
+  return t("n_" + n.kind, { sender: "", note: "", name: d.name ?? d.full_name ?? d.username ?? "", ...d }); };
 async function refreshBell() {
   const { data } = await db.from("notifications").select("*").order("created_at", { ascending: false }).limit(30);
   NOTES = data || [];
@@ -163,4 +182,42 @@ async function onNoteClick(e) {
   if (b.dataset.del === "all") { await db.from("notifications").delete().in("id", NOTES.map(n => n.id)); NOTES = []; }
   else { await db.from("notifications").delete().eq("id", b.dataset.del); NOTES = NOTES.filter(n => n.id !== b.dataset.del); }
   drawNotes(); updateBellCount();
+}
+
+
+// ----- Who is online now (Supabase Realtime Presence, no database table needed) -----
+// Every logged-in page says "I'm here"; when the tab closes or the phone goes offline, the person disappears.
+// Only the manager and admin see the 🟢 list.
+let ONLINE = [];
+function startPresence(profile) {
+  const ch = db.channel("online-users", { config: { presence: { key: profile.id } } });
+  ch.on("presence", { event: "sync" }, () => {
+    const state = ch.presenceState();
+    ONLINE = Object.entries(state).map(([id, metas]) => ({
+      id, name: metas[0]?.name || "",
+      since: metas.map(m => m.since).sort()[0],   // several tabs open: the earliest one
+    })).sort((a, b) => a.name.localeCompare(b.name));
+    const n = document.getElementById("onlineN");
+    if (n) n.textContent = " " + ONLINE.length;
+    const p = document.getElementById("onlinePanel");
+    if (p && !p.hidden) drawOnline();
+  });
+  ch.subscribe(async status => {
+    if (status === "SUBSCRIBED") await ch.track({ name: profile.full_name, since: new Date().toISOString() });
+  });
+}
+function drawOnline() {
+  const p = document.getElementById("onlinePanel");
+  const time = x => new Date(x).toLocaleTimeString(getLang() === "am" ? "am-ET" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+  const others = ONLINE.filter(o => o.id !== CUR.id);
+  p.innerHTML = `<div class="panel-head" style="text-align:left"><b>${esc(t("onlineNow", { n: ONLINE.length }))}</b></div>` +
+    ONLINE.map(o => `<div class="note-item"><div class="txt">🟢 ${personLink(o.id, o.name)}${o.id === CUR.id ? ` <small style="display:inline">(${esc(t("you"))})</small>` : ""}
+      <small>${esc(t("onlineSince", { time: time(o.since) }))}</small></div></div>`).join("") +
+    (others.length ? "" : `<div class="note-item">${esc(t("noOnline"))}</div>`);
+}
+function toggleOnline() {
+  const p = document.getElementById("onlinePanel");
+  document.getElementById("notePanel").hidden = true;
+  if (!p.hidden) { p.hidden = true; return; }
+  drawOnline(); p.hidden = false;
 }
