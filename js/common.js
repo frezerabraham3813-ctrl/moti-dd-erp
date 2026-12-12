@@ -125,7 +125,7 @@ function renderHeader(profile) {
     .filter(k => k.startsWith("sb-"))
     .forEach(k => localStorage.removeItem(k));
   location.replace("index.html");
-}; = async () => { await db.auth.signOut(); location.href = "index.html"; };
+}; 
   document.getElementById("bellBtn").onclick = () => { document.getElementById("onlinePanel").hidden = true; toggleBell(); };
   if (canView(profile)) document.getElementById("onlineBtn").onclick = toggleOnline;
   startPresence(profile);
