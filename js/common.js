@@ -118,7 +118,14 @@ function renderHeader(profile) {
   const sel = document.getElementById("langSel");
   sel.value = getLang();
   sel.onchange = () => setLang(sel.value);
-  document.getElementById("logoutBtn").onclick = async () => { await db.auth.signOut(); location.href = "index.html"; };
+ document.getElementById("logoutBtn").onclick = async () => {
+  try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
+  // server ባይቀበልም session ከ browser ላይ ይጥፋ
+  Object.keys(localStorage)
+    .filter(k => k.startsWith("sb-"))
+    .forEach(k => localStorage.removeItem(k));
+  location.replace("index.html");
+}; = async () => { await db.auth.signOut(); location.href = "index.html"; };
   document.getElementById("bellBtn").onclick = () => { document.getElementById("onlinePanel").hidden = true; toggleBell(); };
   if (canView(profile)) document.getElementById("onlineBtn").onclick = toggleOnline;
   startPresence(profile);
