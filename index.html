@@ -40,7 +40,12 @@
     $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
 
     // Already logged in? Go straight to the app.
-    db.auth.getSession().then(({ data }) => { if (data.session) location.href = "dashboard.html"; });
+    // (Skipped right after a logout, so logout can never bounce you back in.)
+    if (new URLSearchParams(location.search).has("out")) {
+      history.replaceState(null, "", "index.html");
+    } else {
+      db.auth.getSession().then(({ data }) => { if (data.session) location.href = "dashboard.html"; });
+    }
 
     $("loginBtn").onclick = async () => {
       show("");

@@ -92,7 +92,7 @@ function personLink(id, name) {
 
 function renderHeader(profile) {
   CUR = profile;
-  const links = [["dashboard.html", "dashboard"], ["shipments.html", "shipments"], ["spare.html", "spareNav"], ["attendance.html", "attendance"], ["performance.html", "performance"]];
+  const links = [["dashboard.html", "dashboard"], ["shipments.html", "shipments"], ["spare.html", "spareNav"], ["attendance.html", "attendance"], ["performance.html", "performance"], ["team_hub.html", "Team Hub"]];
   if (canView(profile)) links.push(["analysis.html", "analysis"]);
   if (isManager(profile)) links.push(["users.html", "users"]);
   const page = location.pathname.split("/").pop() || "index.html";
@@ -118,14 +118,12 @@ function renderHeader(profile) {
   const sel = document.getElementById("langSel");
   sel.value = getLang();
   sel.onchange = () => setLang(sel.value);
- document.getElementById("logoutBtn").onclick = async () => {
-  try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
-  // server ባይቀበልም session ከ browser ላይ ይጥፋ
-  Object.keys(localStorage)
-    .filter(k => k.startsWith("sb-"))
-    .forEach(k => localStorage.removeItem(k));
-  location.replace("index.html");
-}; 
+  document.getElementById("logoutBtn").onclick = async () => {
+    // Always finish the logout, even if the network call fails: clear the saved session locally too.
+    try { await db.auth.signOut({ scope: "local" }); } catch (_) {}
+    try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+    location.replace("index.html?out=1");
+  };
   document.getElementById("bellBtn").onclick = () => { document.getElementById("onlinePanel").hidden = true; toggleBell(); };
   if (canView(profile)) document.getElementById("onlineBtn").onclick = toggleOnline;
   startPresence(profile);
