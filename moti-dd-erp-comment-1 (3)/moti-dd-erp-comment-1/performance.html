@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Performance - Moti DD ERP</title>
+  <link rel="icon" href="img/logo-small.jpg">
+  <meta name="theme-color" content="#3a68a3">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header id="header"></header>
+  <main class="perf">
+    <section class="card controls">
+      <div class="seg" id="seg"><button data-mode="week" data-t="weekly"></button><button data-mode="month" data-t="monthly"></button></div>
+      <select id="pMode" hidden></select>
+      <div class="period">
+        <button id="prevBtn" class="secondary" data-t-aria="prevPeriod">‹</button>
+        <span id="wBox"><input id="pDate" type="date" aria-label="Date"></span>
+        <span id="mBox" hidden><input id="pMonth" type="month" aria-label="Month"></span>
+        <button id="nextBtn" class="secondary" data-t-aria="nextPeriod">›</button>
+      </div>
+      <button id="xlsBtn" class="secondary">⬇ Excel</button>
+      <div id="rangeLine" class="range-line"></div>
+    </section>
+
+    <details class="card rules">
+      <summary data-t="howScore"></summary>
+      <div class="rule-chips" id="ruleChips"></div>
+    </details>
+
+    <section class="card">
+      <div class="card-head"><h2 data-t="ranking"></h2><span class="muted" id="rankSub"></span></div>
+      <ol class="rank" id="rankList"></ol>
+    </section>
+
+    <section class="card" id="adjCard" hidden>
+      <div class="card-head"><h2 data-t="adjustments"></h2></div>
+      <div id="adjMsg" class="msg"></div>
+      <div id="adjBody" class="adj-list"></div>
+      <details id="mgrForms" class="mgr-tools">
+        <summary data-t="mgrTools"></summary>
+        <div class="adj-form">
+          <div><label for="aEng" data-t="engineer"></label><select id="aEng"></select></div>
+          <div><label for="aPts" data-t="adjPoints"></label><input id="aPts" type="number" step="0.5" min="-100" max="100" placeholder="+5 / -3"></div>
+          <div class="wide"><label for="aWhy" data-t="adjReason"></label><input id="aWhy"></div>
+          <div><label for="aDate" data-t="date"></label><input id="aDate" type="date"></div>
+          <div class="btn-cell"><button id="aAdd" data-t="addAdj"></button></div>
+        </div>
+        <div class="limit-row"><label for="limit" data-t="weekLimit"></label><input id="limit" type="number" min="0" max="100"><button id="limitBtn" class="secondary" data-t="saveLimit"></button></div>
+      </details>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/i18n-round1.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const TZ = "Africa/Addis_Ababa";
+    const todayStr = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
+    const addDays = (s, n) => { const d = new Date(s + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+    const clock = ts => new Date(ts).toLocaleTimeString("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+    // minutes after 2:30 Ethiopian morning time (8:30 clock) when a late engineer pressed "ready"
+    const lateMins = r => { if (r.status !== "late" || !r.checked_at) return 0; const [h, m] = clock(r.checked_at).split(":").map(Number); return Math.max(0, h * 60 + m - 510); };
+    const msg = (text, ok) => { $("adjMsg").textContent = text || ""; $("adjMsg").className = "msg" + (ok ? " ok" : ""); };
+    let ME, MGR, VIEW, LIMIT = 3, ADJ_OK = true, people = [], result = [], adjRows = [], range = {};
+
+    (async () => {
+      const auth = await requireLogin(); if (!auth) return;
+      ME = auth.profile; MGR = isManager(ME); VIEW = canView(ME);
+      renderHeader(ME); translatePage();
+      $("pMode").innerHTML = `<option value="week">${t("weekly")}</option><option value="month">${t("monthly")}</option>`;
+      document.querySelector('#seg [data-mode="week"]').classList.add("on");
+      $("pDate").value = $("aDate").value = todayStr(); $("pMonth").value = todayStr().slice(0, 7);
+      if (VIEW) { $("adjCard").hidden = false; $("mgrForms").hidden = !MGR; }
+      document.body.classList.add("dash");
+      const { data: s } = await db.from("performance_settings").select("weekly_spare_request_limit").maybeSingle();
+      if (s) LIMIT = s.weekly_spare_request_limit;
+      $("limit").value = LIMIT;
+      load();
+    })();
+
+    function getRange() {
+      if ($("pMode").value === "month") {
+        const m = $("pMonth").value, [y, mo] = m.split("-").map(Number);
+        return { from: m + "-01", to: new Date(Date.UTC(y, mo, 0)).toISOString().slice(0, 10) };
+      }
+      const d = new Date($("pDate").value + "T00:00:00Z"), from = addDays($("pDate").value, -((d.getUTCDay() + 1) % 7));   // back to Saturday
+      return { from, to: addDays(from, 6) };
+    }
+
+    async function load() {
+      range = getRange();
+      $("wBox").hidden = $("pMode").value === "month"; $("mBox").hidden = $("pMode").value !== "month";
+      const days = (new Date(range.to) - new Date(range.from)) / 86400000 + 1;
+      const allowed = Math.round(LIMIT * days / 7);          // free spare requests in this period
+      const [p, a, s, adj] = await Promise.all([
+        db.from("profiles").select("id, full_name").eq("role", "engineer").eq("active", true).order("full_name"),
+        db.from("attendance").select("*").gte("day", range.from).lte("day", range.to),
+        db.from("spare_requests").select("requester_id, requested_at").gte("requested_at", range.from + "T00:00:00+03:00").lte("requested_at", range.to + "T23:59:59+03:00"),
+        db.from("performance_adjustments").select("*").gte("adjustment_date", range.from).lte("adjustment_date", range.to).order("adjustment_date", { ascending: false }),
+      ]);
+      ADJ_OK = !adj.error; adjRows = adj.data || [];
+      people = (p.data && p.data.length) ? p.data : (ME.role === "engineer" ? [{ id: ME.id, full_name: ME.full_name }] : []);
+      result = people.map(u => {
+        const A = (a.data || []).filter(r => r.user_id === u.id);
+        const absent = A.filter(r => r.status === "absent").length, late = A.filter(r => r.status === "late").length;
+        const mins = A.reduce((x, r) => x + lateMins(r), 0);
+        const req = (s.data || []).filter(r => r.requester_id === u.id).length, extra = Math.max(0, req - allowed);
+        const adjPts = adjRows.filter(r => r.engineer_id === u.id).reduce((x, r) => x + Number(r.points), 0);
+        const score = Math.max(0, Math.min(100, 100 - 5 * absent - 2 * late - 2 * extra + adjPts));
+        return { id: u.id, name: u.full_name, absent, late, mins, req, extra, adjPts, score };
+      }).sort((x, y) => y.score - x.score);
+      render();
+    }
+
+    const label = s => s >= 90 ? t("excellent") : s >= 75 ? t("good") : s >= 60 ? t("fair") : t("low");
+    const cls = s => s >= 75 ? "" : s >= 60 ? "mid" : "low";
+    const medal = i => ["🥇", "🥈", "🥉"][i] || String(i + 1);
+    const chip = (text, kind = "") => `<span class="chip ${kind}">${esc(text)}</span>`;
+    const nice = d => new Date(d + "T12:00:00Z").toLocaleDateString(getLang() === "am" ? "am-ET" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
+    function render() {
+      $("rangeLine").textContent = nice(range.from) + "  →  " + nice(range.to);
+      $("rankSub").textContent = t("engineersN", { n: result.length }) + " · " + t("freeLimitN", { n: LIMIT });
+      $("ruleChips").innerHTML = chip(t("ruleStart"), "ok") + chip(t("ruleAbsent"), "bad") + chip(t("ruleLate"), "warn") + chip(t("ruleExtra", { n: LIMIT }), "warn") + chip(t("ruleManual"), "info");
+      $("rankList").innerHTML = result.length ? result.map((r, i) => {
+        const chips = [r.absent && chip(t("absentN", { n: r.absent }) + "  −" + 5 * r.absent, "bad"),
+          r.late && chip(t("lateN", { n: r.late, m: r.mins }) + "  −" + 2 * r.late, "warn"),
+          r.extra && chip(t("extraN", { n: r.extra }) + "  −" + 2 * r.extra, "warn"),
+          r.req && !r.extra && chip(t("spareN", { n: r.req })),
+          r.adjPts && chip(t("manualN", { n: (r.adjPts > 0 ? "+" : "") + r.adjPts }), r.adjPts > 0 ? "ok" : "bad")].filter(Boolean);
+        return `<li class="rk${i < 3 ? " top" : ""}"><span class="pos">${medal(i)}</span>
+          <div class="who-col"><b>${personLink(r.id, r.name)}</b><div class="chips">${chips.join("") || chip("✓ " + t("noProblems"), "ok")}</div></div>
+          <div class="sc ${cls(r.score)}"><b>${r.score.toFixed(0)}%</b><small>${esc(label(r.score))}</small><div class="scorebar ${cls(r.score)}"><i style="width:${r.score}%"></i></div></div></li>`;
+      }).join("") : `<li class="empty">${t("noData")}</li>`;
+      $("aEng").innerHTML = people.map(u => `<option value="${u.id}">${esc(u.full_name)}</option>`).join("");
+      const name = Object.fromEntries(people.map(u => [u.id, u.full_name]));
+      $("adjBody").innerHTML = adjRows.length ? adjRows.map(r => `<div class="adj-row"><span class="pts ${r.points > 0 ? "plus" : "minus"}">${r.points > 0 ? "+" : ""}${r.points}</span>
+        <div><b>${personLink(r.engineer_id, name[r.engineer_id])}</b><small>${esc(r.reason)} · ${esc(nice(r.adjustment_date))}</small></div>
+        ${MGR ? `<button class="secondary" data-del="${r.id}" aria-label="${esc(t("del"))}">✕</button>` : ""}</div>`).join("")
+        : `<p class="muted">${ADJ_OK ? t("noAdj") : t("perfNeedsSql")}</p>`;
+    }
+
+    // Weekly / Monthly switch and ‹ › arrows
+    const setMode = m => { $("pMode").value = m; document.querySelectorAll("#seg button").forEach(b => b.classList.toggle("on", b.dataset.mode === m)); load(); };
+    $("seg").onclick = e => { const b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); };
+    const step = dir => {
+      if ($("pMode").value === "month") { const [y, m] = $("pMonth").value.split("-").map(Number); const d = new Date(Date.UTC(y, m - 1 + dir, 1)); $("pMonth").value = d.toISOString().slice(0, 7); }
+      else $("pDate").value = addDays($("pDate").value, 7 * dir);
+      load();
+    };
+    $("prevBtn").onclick = () => step(-1); $("nextBtn").onclick = () => step(1);
+    document.querySelectorAll("[data-t-aria]").forEach(el => el.setAttribute("aria-label", t(el.dataset.tAria)));
+
+    $("pMode").onchange = $("pDate").onchange = $("pMonth").onchange = load;
+
+    $("limitBtn").onclick = async () => {
+      const { error } = await db.rpc("set_weekly_spare_request_limit", { p_limit: Number($("limit").value) });
+      if (error) return msg(t("error") + " " + error.message);
+      LIMIT = Number($("limit").value); msg(t("saved"), true); load();
+    };
+    $("aAdd").onclick = async () => {
+      const pts = Number($("aPts").value), why = $("aWhy").value.trim();
+      if (!pts || !why || !$("aEng").value) return msg(t("fillRequired"));
+      const { error } = await db.rpc("add_performance_adjustment", { p_engineer_id: $("aEng").value, p_date: $("aDate").value, p_points: pts, p_reason: why });
+      if (error) return msg(t("error") + " " + error.message);
+      $("aPts").value = $("aWhy").value = ""; msg(t("saved"), true); load();
+    };
+    // Manager can delete manual points
+    $("adjBody").onclick = async e => {
+      const b = e.target.closest("button[data-del]");
+      if (!b || !confirm(t("confirmDelete"))) return;
+      const { error } = await db.from("performance_adjustments").delete().eq("id", b.dataset.del);
+      if (error) return msg(t("error") + " " + error.message);
+      load();
+    };
+
+    // Excel: the period that is on the screen (weekly or monthly)
+    $("xlsBtn").onclick = () => {
+      const rows = result.map((r, i) => ({ [t("rank")]: i + 1, [t("engineer")]: r.name, [t("absentDays")]: r.absent, [t("lateDays")]: r.late, [t("lateMin")]: r.mins,
+        [t("spareReq")]: r.req, [t("extraReq")]: r.extra, [t("adjustments")]: r.adjPts, [t("score")]: Number(r.score.toFixed(1)), ["*"]: label(r.score) }));
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), t("performance"));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet([{ [t("period")]: range.from + " → " + range.to, [t("weekLimit")]: LIMIT, ["*"]: t("scoreRule") }]), t("summary"));
+      XLSX.writeFile(wb, `performance-${$("pMode").value}-${range.from}_${range.to}.xlsx`);
+    };
+  </script>
+</body>
+</html>
