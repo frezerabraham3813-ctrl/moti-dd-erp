@@ -287,11 +287,12 @@ main { max-width: 1400px; }
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
             body: JSON.stringify({ id, paid }) });
           const out = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(out.error || t("error"));
+          if (!res.ok) throw new Error((out.error || t("error")) + " (HTTP " + res.status + ")");
         } catch (err) { b.disabled = false; return alert(err.message); }
         load();
       } else if (b.dataset.act === "recv") {
-        await db.rpc("confirm_received", { p_id: id });
+        const { error } = await db.rpc("confirm_received", { p_id: id });
+        if (error) return alert(t("error") + " " + error.message);
         load(); refreshBell();
       } else if (b.dataset.act === "edit") {
         editingId = id;
