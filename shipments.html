@@ -281,8 +281,7 @@
         } catch (err) { b.disabled = false; return alert(err.message); }
         load();
       } else if (b.dataset.act === "recv") {
-        const { error } = await db.rpc("confirm_received", { p_id: id });
-if (error) return alert(t("error") + " " + error.message);
+        await db.rpc("confirm_received", { p_id: id });
         load(); refreshBell();
       } else if (b.dataset.act === "edit") {
         editingId = id;
