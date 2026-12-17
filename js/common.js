@@ -219,3 +219,11 @@ function toggleOnline() {
   if (!p.hidden) { p.hidden = true; return; }
   drawOnline(); p.hidden = false;
 }
+
+// Performance rating levels (same on Performance, Profile and Team Hub). The score is rounded, as it is shown.
+function scoreGrade(s) {
+  const n = Math.round(s);
+  const [key, cls, icon] = n >= 100 ? ["excellent", "excellent", "🟢"] : n >= 95 ? ["vgood", "vgood", "🔵"]
+    : n >= 90 ? ["good", "good", "🟡"] : n >= 83 ? ["below", "below", "🟠"] : ["bad", "bad", "🔴"];
+  return { key, cls, icon };
+}

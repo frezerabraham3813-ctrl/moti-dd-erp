@@ -243,3 +243,15 @@ a.person:hover { color: var(--main); border-bottom-style: solid; }
 .badge.paid { background: #d9f2e3; color: #17784a; }
 .badge.unpaid { background: #fff3cd; color: #8a5b00; }
 [data-theme=dark] .badge.paid { background: #163a2a; color: #8be3b5; } [data-theme=dark] .badge.unpaid { background: #3d3112; color: #ffd98a; }
+
+/* Performance rating colours */
+.rk .sc.excellent b, .person-score.excellent b { color: #16a34a; } .scorebar.excellent i { background: #16a34a; }
+[data-theme=dark] .rk .sc.excellent b, [data-theme=dark] .person-score.excellent b { color: #86efac; }
+.rk .sc.vgood b, .person-score.vgood b { color: #2563eb; } .scorebar.vgood i { background: #2563eb; }
+[data-theme=dark] .rk .sc.vgood b, [data-theme=dark] .person-score.vgood b { color: #93c5fd; }
+.rk .sc.good b, .person-score.good b { color: #a16207; } .scorebar.good i { background: #eab308; }
+[data-theme=dark] .rk .sc.good b, [data-theme=dark] .person-score.good b { color: #fde047; }
+.rk .sc.below b, .person-score.below b { color: #c2410c; } .scorebar.below i { background: #f97316; }
+[data-theme=dark] .rk .sc.below b, [data-theme=dark] .person-score.below b { color: #fdba74; }
+.rk .sc.bad b, .person-score.bad b { color: #dc2626; } .scorebar.bad i { background: #dc2626; }
+[data-theme=dark] .rk .sc.bad b, [data-theme=dark] .person-score.bad b { color: #fca5a5; }

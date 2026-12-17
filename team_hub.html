@@ -13,7 +13,7 @@
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="js/config.js"></script><script src="js/i18n.js"></script><script src="js/common.js"></script><script>
 const $=id=>document.getElementById(id),tz='Africa/Addis_Ababa';let ME,monthlyRows=[];
-const grade=s=>s>=96?['Excellent','excellent']:s>=90?['Very Good','vgood']:s>=86?['Good','good']:s>=70?['Below Standard','below']:['Bad','bad'];
+const grade=s=>{const g=scoreGrade(s);return [g.icon+' '+t(g.key),g.cls];};
 const dayNow=()=>new Date().toLocaleDateString('en-CA',{timeZone:tz});
 const quotes=['Your effort today builds tomorrow’s success.','Great work is the result of consistency. Keep going!','Every solved problem is a step forward.','Your contribution makes the whole team stronger.','Small improvements every day create great results.'];
 function showScore(el,s){const [label,kind]=grade(s);el.textContent=label;el.className='grade '+kind;}
@@ -33,7 +33,7 @@ async function load(){
  const everyone=people||[];const scored=await Promise.all(everyone.map(async p=>({id:p.id,name:p.full_name,...await scoreFor(p.id,from,to,limit)})));
  scored.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));monthlyRows=scored;
  const mine=await scoreFor(ME.id,from,to,limit);$('myScore').textContent=mine.score.toFixed(0)+'%';$('scoreFill').style.width=mine.score+'%';showScore($('myGrade'),mine.score);$('scoreNote').textContent=`Absent: ${mine.absent} · Late: ${mine.late} · Extra spare requests: ${mine.extra}`;
- const badges=[];if(mine.score>=96)badges.push(['🏆','Excellent Performance']);if(mine.absent===0&&mine.late===0)badges.push(['⏰','Attendance Star']);if(mine.score>=90)badges.push(['⭐','High Performer']);if(mine.extra===0&&mine.req>0)badges.push(['🔧','Responsible Requests']);
+ const badges=[];if(Math.round(mine.score)>=100)badges.push(['🏆','Excellent Performance']);if(mine.absent===0&&mine.late===0)badges.push(['⏰','Attendance Star']);if(mine.score>=90)badges.push(['⭐','High Performer']);if(mine.extra===0&&mine.req>0)badges.push(['🔧','Responsible Requests']);
  $('myBadges').innerHTML=badges.length?badges.map(([i,n])=>`<div class="badge"><b>${i}</b>${n}</div>`).join(''):'<span class="muted">Keep improving — your next achievement is ahead!</span>';
  const top=scored[0];$('winner').textContent=top?top.name:'No employee data';$('winnerScore').textContent=top?`Current leading score: ${top.score.toFixed(0)}% · Month to date (provisional)`:'No scores available';
  const factors=[['Score',mine.score],['Attendance',Math.max(0,100-5*mine.absent-2*mine.late)],['Spare requests',Math.max(0,100-2*mine.extra)],['Manual points',Math.max(0,Math.min(100,50+mine.points))]];
