@@ -7,6 +7,17 @@
   <link rel="icon" href="img/logo-small.jpg">
   <meta name="theme-color" content="#3a68a3">
   <link rel="stylesheet" href="css/style.css">
+<style>
+/* Easier table viewing */
+main { max-width: 1400px; }
+body .hero { max-width: 1368px; }
+.table-wrap { overflow: auto; max-height: 70vh; }
+.table-wrap { overflow: auto; max-height: 70vh; }
+#tbody td:nth-child(7) { white-space: normal; min-width: 200px; }
+.table-wrap::-webkit-scrollbar { width: 16px; height: 16px; }
+.table-wrap::-webkit-scrollbar-track { background: #e4ecf7; }
+.table-wrap::-webkit-scrollbar-thumb { background: #3a68a3; border-radius: 8px; }
+</style>
 </head>
 <body>
   <header id="header"></header>
@@ -174,7 +185,7 @@
         // Pending timer counts from the time the item was sent, until it is received
         const timer = r.status === "received" ? "" : pendingBadge(r.sent_at);
         return `<tr>
-          <td>${r.serial_no}</td><td>${esc(new Date(r.sent_at).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB"))}</td>
+          <td>${rows.indexOf(r) + 1}</td><td>${esc(new Date(r.sent_at).toLocaleString(getLang() === "am" ? "am-ET" : "en-GB"))}</td>
           <td>${personLink(r.engineer_id, senderOf(r))}</td><td>${personLink(r.receiver_id, r.receiver_name)}</td>
           <td>${esc(r.from_place)}</td><td>${esc(r.to_place)}</td><td>${esc(r.item_type)}</td><td>${r.quantity}</td>
           <td>${fmt(r.amount)}</td><td>${esc(payLabel(r))}</td><td>${esc(r.payer_name)}</td><td>${esc(r.plate_no)}</td><td>${esc(r.voucher_no)}</td><td style="white-space:pre-wrap;min-width:140px">${esc(r.comment)}</td>
@@ -277,12 +288,12 @@
             headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
             body: JSON.stringify({ id, paid }) });
           const out = await res.json().catch(() => ({}));
-          if (!res.ok) throw new Error(out.error || t("error"));
+          if (!res.ok) throw new Error((out.error || t("error")) + " (HTTP " + res.status + ")");
         } catch (err) { b.disabled = false; return alert(err.message); }
         load();
       } else if (b.dataset.act === "recv") {
         const { error } = await db.rpc("confirm_received", { p_id: id });
-if (error) return alert(t("error") + " " + error.message);
+        if (error) return alert(t("error") + " " + error.message);
         load(); refreshBell();
       } else if (b.dataset.act === "edit") {
         editingId = id;
