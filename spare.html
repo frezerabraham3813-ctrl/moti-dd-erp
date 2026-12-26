@@ -21,7 +21,6 @@ main { max-width: 1400px; }
 <body>
   <header id="header"></header>
   <main>
-    <div id="roNote"></div>
 
     <div class="card" id="formCard">
       <h2 id="formTitle"></h2>
@@ -79,7 +78,7 @@ main { max-width: 1400px; }
       if (!auth) return;
       ME = auth.profile; MGR = isManager(ME); ADMIN = ME.role === "admin"; VIEW = canView(ME);
       renderHeader(ME);
-      if (ADMIN) { $("formCard").hidden = true; $("roNote").innerHTML = `<div class="ro-note">${t("viewOnly")}</div>`; }
+      if (ADMIN) $("formCard").hidden = true;
       else {
         const { data: eng } = await db.rpc("list_engineers");
         engineers = (eng || []).filter(e => e.id !== ME.id);

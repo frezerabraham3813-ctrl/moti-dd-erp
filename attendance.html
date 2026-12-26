@@ -51,7 +51,6 @@
 
     <!-- ===== Manager view ===== -->
     <div id="mgrView" hidden>
-      <div id="roNote"></div>
       <div class="card">
         <h2 data-t="leaveRequests"></h2>
         <div id="mgrLeaves"></div>
@@ -138,7 +137,7 @@
       await loadHolidays();
       if (VIEW) {
         $("mgrView").hidden = false;
-        if (ADM) { $("roNote").innerHTML = `<div class="ro-note">${t("viewOnly")}</div>`; $("holAdd").hidden = true; }
+        if (ADM) $("holAdd").hidden = true;
         $("eStatus").innerHTML = STATUSES.map(s => `<option value="${s}">${t("st_" + s)}</option>`).join("");
         $("boardDate").value = todayStr(); $("rDate").value = todayStr(); $("rMonth").value = todayStr().slice(0, 7);
         loadBoard(); loadLeaves(); renderHolidays();
@@ -200,17 +199,17 @@
     async function loadLeaves() {
       const { data } = await db.from("leave_requests").select("*, profiles(full_name)").order("created_at", { ascending: false }).limit(50);
       const rows = data || [];
-      if (ADM) {
-        $("mgrLeaves").innerHTML = rows.length ? rows.map(r => `<div class="note"><b>${personLink(r.user_id || r.engineer_id, r.profiles?.full_name)}</b> · ${r.from_day} → ${r.to_day}
-          <span class="badge ${r.status}">${t("ls_" + r.status)}</span>${pendingOf(r)}<br>${esc(r.reason)}${r.manager_note ? `<br><i>${esc(r.manager_note)}</i>` : ""}</div>`).join("") : `<p>${t("noRequests")}</p>`;
-      } else if (MGR) {
-        const pend = rows.filter(r => r.status === "pending");
-        $("mgrLeaves").innerHTML = pend.length ? pend.map(r => `<div class="note">
-          <b>${personLink(r.user_id || r.engineer_id, r.profiles?.full_name)}</b> · ${r.from_day} → ${r.to_day}${pendingOf(r)}<br>${esc(r.reason)}
-          <input id="ln_${r.id}" placeholder="${esc(t("managerNote"))}">
-          <p><button data-act="lv-ok" data-id="${r.id}">${t("approve")}</button>
-          <button class="secondary" data-act="lv-no" data-id="${r.id}">${t("reject")}</button></p></div>`).join("")
-          : `<p>${t("noRequests")}</p>`;
+      if (VIEW) {
+        // Pending first. Only the manager approves/rejects; manager and admin can delete.
+        const list = [...rows].sort((x, y) => (y.status === "pending") - (x.status === "pending"));
+        $("mgrLeaves").innerHTML = list.length ? list.map(r => {
+          const decide = MGR && r.status === "pending";
+          return `<div class="note"><b>${personLink(r.user_id || r.engineer_id, r.profiles?.full_name)}</b> · ${r.from_day} → ${r.to_day}
+          <span class="badge ${r.status}">${t("ls_" + r.status)}</span>${pendingOf(r)}<br>${esc(r.reason)}${r.manager_note ? `<br><i>${esc(r.manager_note)}</i>` : ""}
+          ${decide ? `<input id="ln_${r.id}" placeholder="${esc(t("managerNote"))}">` : ""}
+          <p>${decide ? `<button data-act="lv-ok" data-id="${r.id}">${t("approve")}</button>
+          <button class="secondary" data-act="lv-no" data-id="${r.id}">${t("reject")}</button> ` : ""}<button class="secondary" data-act="lv-del" data-id="${r.id}">${t("del")}</button></p></div>`;
+        }).join("") : `<p>${t("noRequests")}</p>`;
       } else {
         $("engLeaves").innerHTML = rows.length ? rows.map(r => `<div class="note">${r.from_day} → ${r.to_day}
           <span class="badge ${r.status}">${t("ls_" + r.status)}</span>${pendingOf(r)}<br>${esc(r.reason)}
@@ -327,6 +326,12 @@
           const { error } = await db.rpc("decide_leave", { p_id: id, p_approve: act === "lv-ok", p_note: $("ln_" + id).value });
           if (error) throw error;
           loadLeaves(); loadBoard();
+        } else if (act === "lv-del") {
+          if (!confirm(t("confirmDelete"))) return;
+          const { data, error } = await db.from("leave_requests").delete().eq("id", b.dataset.id).select("id");
+          if (error) throw error;
+          if (!data.length) throw new Error(t("error"));
+          loadLeaves(); refreshBell();
         } else if (act === "hdel") {
           await db.from("holidays").delete().eq("day", b.dataset.d);
           await loadHolidays(); renderHolidays();
