@@ -1,0 +1,188 @@
+/* Modern, clean animated blue login background */
+.la {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+  color: #fff;
+}
+
+/* Remove old side ATM / ITM images if any */
+.la-m, .fx-atm, .fx-itm, .side-atm, .side-itm {
+  display: none !important;
+}
+
+/* Smooth blue animated background */
+.login-bg {
+  background: linear-gradient(-45deg, #0b192c, #102a43, #1e3a5f, #0f2942) !important;
+  background-size: 400% 400% !important;
+  animation: motiBlueWave 16s ease infinite !important;
+}
+
+@keyframes motiBlueWave {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Side floating slogans (Left and Right of the login card, moving up & down) */
+.la-side-word {
+  position: fixed;
+  top: 46%;
+  z-index: 20;
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(148, 197, 255, 0.28);
+  color: #f0f7ff;
+  font-size: clamp(0.95rem, 1.8vw, 1.18rem);
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  transition: opacity 0.45s ease;
+}
+
+.la-side-word::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #60a5fa;
+  box-shadow: 0 0 12px #60a5fa;
+  flex-shrink: 0;
+}
+
+.la-side-word.left {
+  left: clamp(16px, 5vw, 72px);
+  animation: motiBobUpDown 4s ease-in-out infinite;
+}
+
+.la-side-word.right {
+  right: clamp(16px, 5vw, 72px);
+  animation: motiBobUpDown 4s ease-in-out infinite;
+  animation-delay: -2s;
+}
+
+.la-side-word.fade-out {
+  opacity: 0;
+}
+
+@keyframes motiBobUpDown {
+  0%, 100% {
+    transform: translateY(-28px);
+  }
+  50% {
+    transform: translateY(28px);
+  }
+}
+
+/* Floating icons going upward */
+.la-up {
+  position: fixed;
+  bottom: -60px;
+  font-size: 26px;
+  opacity: 0;
+  user-select: none;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.25));
+  animation: laUp linear infinite;
+}
+
+@keyframes laUp {
+  0% {
+    transform: translateY(0) translateX(0) rotate(0deg) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.38;
+  }
+  85% {
+    opacity: 0.32;
+  }
+  100% {
+    transform: translateY(-115vh) translateX(28px) rotate(25deg) scale(1.08);
+    opacity: 0;
+  }
+}
+
+/* Road & SLOW delivery truck moving forward (left to right, facing right) */
+.la-road {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 50px;
+  border-top: 1px dashed rgba(148, 197, 255, 0.25);
+  background: linear-gradient(to top, rgba(7, 17, 31, 0.65), transparent);
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.la-truck {
+  position: fixed;
+  bottom: 8px;
+  left: -90px;
+  font-size: 34px;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+  animation: laDriveSlowForward 28s linear infinite;
+}
+
+/* scaleX(-1) flips the 🚚 emoji so it faces RIGHT (driving forward) */
+@keyframes laDriveSlowForward {
+  0% {
+    transform: translateX(0) scaleX(-1);
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.92;
+  }
+  96% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translateX(calc(100vw + 180px)) scaleX(-1);
+    opacity: 0;
+  }
+}
+
+/* Ensure login card stays above background icons */
+.login-card {
+  position: relative;
+  z-index: 10;
+}
+
+/* On small screens / phones, hide side pills or stack subtly so they don't cover the login card */
+@media (max-width: 980px) {
+  .la-side-word.left {
+    top: 14px;
+    left: 50%;
+    transform: translateX(-50%);
+    animation: none;
+    font-size: 0.92rem;
+    padding: 8px 18px;
+  }
+  .la-side-word.right {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-bg, .la *, .la-truck, .la-side-word {
+    animation: none !important;
+  }
+  .la-up, .la-road, .la-truck {
+    display: none;
+  }
+}

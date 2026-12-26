@@ -1,4 +1,4 @@
-// Vercel server function: the ADMIN marks a shipment as paid (it then disappears from the admin's list).
+// Vercel server function: the ADMIN marks a shipment as paid (it stays in the list, shown as Paid).
 // The manager can undo it. Uses the same secret settings as manage-users.js:
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (Vercel > Settings > Environment Variables).
 

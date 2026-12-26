@@ -4,6 +4,9 @@ Object.assign(TEXT.en, { n_user_login: "{name} logged in.", online: "Online", on
 Object.assign(TEXT.am, { n_user_login: "{name} ገብቷል (login አድርጓል)።", online: "ኦንላይን", onlineNow: "አሁን ኦንላይን ያሉ፦ {n}",
   onlineSince: "ከ{time} ጀምሮ", noOnline: "አሁን ሌላ ኦንላይን ያለ ሰው የለም።", you: "እርስዎ" });
 
+TEXT.en.n_badge_thanks = "{name} says thank you for the badge: {badges}";
+TEXT.am.n_badge_thanks = "{name} ለተሰጠው ባጅ አመሰግናለሁ ብሏል፦ {badges}";
+
 // Shared helpers used by every page: database connection, login check, header, notifications bell.
 // Round-3 words, the machine drawings and the modern look are loaded here, so every page gets them.
 if (!window.__r1) document.write('<script src="js/i18n-round1.js"><\/script>');
@@ -11,6 +14,9 @@ if (!window.__r3) document.write('<script src="js/i18n-round3.js"><\/script>');
 if (!window.__ui) document.write('<script src="js/i18n-ui.js"><\/script>');
 if (typeof ART === "undefined") document.write('<script src="js/art.js"><\/script>');
 document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="css/modern.css">');
+document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="css/fx.css">');   // extra look & motion
+{ const fx = document.createElement("script"); fx.src = "js/fx.js"; fx.defer = true; document.head.appendChild(fx); }
+{ const bg = document.createElement("script"); bg.src = "js/badges.js"; document.head.appendChild(bg); }   // employee badges
 
 // Light / dark look: saved in this browser; "auto" follows the phone
 const THEME = {
@@ -79,9 +85,6 @@ const HERO = { "dashboard.html": ["atm", "dashboard"], "shipments.html": ["part"
   "performance.html": ["atm", "performance"], "analysis.html": ["part", "analysis"], "profile.html": ["itm", "profile"] };
 
 // Top bar with menu, notifications, language switch and logout. Needs <header id="header"></header> in the page.
-// Paid (reported) shipments are hidden from the view-only admin everywhere
-function hidePaid(q) { return CUR && CUR.role === "admin" ? q.eq("reported", false) : q; }
-
 // A person's name that opens their profile. Managers/admins: anyone. Engineers: only themselves.
 let CUR = null;
 function personLink(id, name) {
@@ -92,7 +95,7 @@ function personLink(id, name) {
 
 function renderHeader(profile) {
   CUR = profile;
-  const links = [["dashboard.html", "dashboard"], ["shipments.html", "shipments"], ["spare.html", "spareNav"], ["attendance.html", "attendance"], ["performance.html", "performance"]];
+  const links = [["dashboard.html", "dashboard"], ["shipments.html", "shipments"], ["spare.html", "spareNav"], ["attendance.html", "attendance"], ["performance.html", "performance"], ["team_hub.html", "Team Hub"]];
   if (canView(profile)) links.push(["analysis.html", "analysis"]);
   if (isManager(profile)) links.push(["users.html", "users"]);
   const page = location.pathname.split("/").pop() || "index.html";
@@ -118,14 +121,12 @@ function renderHeader(profile) {
   const sel = document.getElementById("langSel");
   sel.value = getLang();
   sel.onchange = () => setLang(sel.value);
- document.getElementById("logoutBtn").onclick = async () => {
-  try { await db.auth.signOut({ scope: "local" }); } catch (e) {}
-  // server ባይቀበልም session ከ browser ላይ ይጥፋ
-  Object.keys(localStorage)
-    .filter(k => k.startsWith("sb-"))
-    .forEach(k => localStorage.removeItem(k));
-  location.replace("index.html");
-}; 
+  document.getElementById("logoutBtn").onclick = async () => {
+    // Always finish the logout, even if the network call fails: clear the saved session locally too.
+    try { await db.auth.signOut({ scope: "local" }); } catch (_) {}
+    try { Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k)).forEach(k => localStorage.removeItem(k)); } catch (_) {}
+    location.replace("index.html?out=1");
+  };
   document.getElementById("bellBtn").onclick = () => { document.getElementById("onlinePanel").hidden = true; toggleBell(); };
   if (canView(profile)) document.getElementById("onlineBtn").onclick = toggleOnline;
   startPresence(profile);
@@ -221,3 +222,26 @@ function toggleOnline() {
   if (!p.hidden) { p.hidden = true; return; }
   drawOnline(); p.hidden = false;
 }
+
+// Performance rating levels (same on Performance, Profile and Team Hub). The score is rounded, as it is shown.
+function scoreGrade(s) {
+  const n = Math.round(s);
+  const [key, cls, icon] = n >= 100 ? ["excellent", "excellent", "🟢"] : n >= 95 ? ["vgood", "vgood", "🔵"]
+    : n >= 90 ? ["good", "good", "🟡"] : n >= 83 ? ["below", "below", "🟠"] : ["bad", "bad", "🔴"];
+  return { key, cls, icon };
+}
+
+
+// Security: sign out automatically after 20 minutes without activity (also checks after the computer wakes up)
+(() => {
+  const IDLE_MINUTES = 20, KEY = "moti_last_active";
+  if (/(^|\/)(index\.html)?$/.test(location.pathname)) return;   // not on the login page
+  const touch = () => { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} };
+  const check = async () => {
+    let last = Number(localStorage.getItem(KEY)) || Date.now();
+    if (Date.now() - last > IDLE_MINUTES * 60000) { try { await db.auth.signOut(); } catch (e) {} location.href = "index.html"; }
+  };
+  let t = 0; const throttled = () => { const n = Date.now(); if (n - t > 15000) { t = n; touch(); } };
+  ["mousemove", "keydown", "click", "scroll", "touchstart"].forEach(ev => addEventListener(ev, throttled, { passive: true }));
+  touch(); setInterval(check, 30000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+})();

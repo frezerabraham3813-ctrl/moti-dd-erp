@@ -7,6 +7,7 @@
   <link rel="icon" href="img/logo-small.jpg">
   <meta name="theme-color" content="#1f3a5f">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/login-anim.css">
 </head>
 <body>
   <div class="login-bg">
@@ -30,6 +31,7 @@
   <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/common.js"></script>
+  <script src="js/login-anim.js"></script>
   <script>
     translatePage();
     const $ = id => document.getElementById(id);
@@ -40,7 +42,12 @@
     $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
 
     // Already logged in? Go straight to the app.
-    db.auth.getSession().then(({ data }) => { if (data.session) location.href = "dashboard.html"; });
+    // (Skipped right after a logout, so logout can never bounce you back in.)
+    if (new URLSearchParams(location.search).has("out")) {
+      history.replaceState(null, "", "index.html");
+    } else {
+      db.auth.getSession().then(({ data }) => { if (data.session) location.href = "dashboard.html"; });
+    }
 
     $("loginBtn").onclick = async () => {
       show("");
