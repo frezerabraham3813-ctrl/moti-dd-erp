@@ -17,8 +17,8 @@ async function showPerson(id) {
   const [people, att, sent, recv, spare, adj, set] = await Promise.all([
     db.rpc("list_profiles"),
     db.from("attendance").select("*").eq("user_id", id).gte("day", from).order("day", { ascending: false }),
-    hidePaid(db.from("shipments").select("amount, sent_at").eq("engineer_id", id).gte("sent_at", m1 + "T00:00:00+03:00")),
-    hidePaid(db.from("shipments").select("id", { count: "exact", head: true }).eq("receiver_id", id).eq("status", "received").gte("sent_at", m1 + "T00:00:00+03:00")),
+    db.from("shipments").select("amount, sent_at").eq("engineer_id", id).gte("sent_at", m1 + "T00:00:00+03:00"),
+    db.from("shipments").select("id", { count: "exact", head: true }).eq("receiver_id", id).eq("status", "received").gte("sent_at", m1 + "T00:00:00+03:00"),
     db.from("spare_requests").select("requested_at, status").eq("requester_id", id).gte("requested_at", from + "T00:00:00+03:00"),
     db.from("performance_adjustments").select("points").eq("engineer_id", id).gte("adjustment_date", wFrom).lte("adjustment_date", wTo),
     db.from("performance_settings").select("weekly_spare_request_limit").maybeSingle(),
@@ -34,8 +34,8 @@ async function showPerson(id) {
   const reqW = (spare.data || []).filter(r => inWeek(new Date(r.requested_at).toLocaleDateString("en-CA", { timeZone: TZ }))).length, extra = Math.max(0, reqW - limit);
   const pts = (adj.data || []).reduce((x, r) => x + Number(r.points), 0);
   const score = Math.max(0, Math.min(100, 100 - 5 * absent - 2 * late - 2 * extra + pts));
-  const label = score >= 90 ? t("excellent") : score >= 75 ? t("good") : score >= 60 ? t("fair") : t("low");
-  const cls = score >= 75 ? "" : score >= 60 ? "mid" : "low";
+  const label = scoreGrade(score).icon + " " + t(scoreGrade(score).key);
+  const cls = scoreGrade(score).cls;
   const why = [absent && chip(t("absentN", { n: absent }) + "  −" + 5 * absent, "bad"), late && chip(t("lateN", { n: late, m: W.reduce((x, r) => x + lateMins(r), 0) }) + "  −" + 2 * late, "warn"),
     extra && chip(t("extraN", { n: extra }) + "  −" + 2 * extra, "warn"), pts && chip(t("manualN", { n: (pts > 0 ? "+" : "") + pts }), pts > 0 ? "ok" : "bad")].filter(Boolean);
 

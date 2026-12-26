@@ -11,7 +11,6 @@
 <body class="dash">
   <header id="header"></header>
   <main>
-    <div id="roNote"></div>
     <div class="dash-top">
       <section class="card" id="todayCard"><div id="todayTop"></div>
         <p class="mini-title" id="c1Title"></p><div class="chart-box short"><canvas id="c1"></canvas></div></section>
@@ -74,13 +73,12 @@
 
     // ---------- Manager / admin ----------
     async function loadOverview() {
-      if (ME.role === "admin") $("roNote").innerHTML = `<div class="ro-note">${t("viewOnly")}</div>`;
       const today = todayStr(), d7 = addDays(today, -6), d14 = addDays(today, -13);
       const [att, ship, eng, pShip, pSpare, pLeave] = await Promise.all([
         db.from("attendance").select("user_id, day, status").gte("day", d7),
-        hidePaid(db.from("shipments").select("amount, sent_at").gte("sent_at", d14 + "T00:00:00+03:00")),
+        db.from("shipments").select("amount, sent_at").gte("sent_at", d14 + "T00:00:00+03:00"),
         db.from("profiles").select("id").eq("role", "engineer").eq("active", true),
-        hidePaid(db.from("shipments").select("item_type, quantity, from_place, to_place, sent_at", { count: "exact" }).eq("status", "sent")).order("sent_at").limit(3),
+        db.from("shipments").select("item_type, quantity, from_place, to_place, sent_at", { count: "exact" }).eq("status", "sent").order("sent_at").limit(3),
         db.from("spare_requests").select("item_type, quantity, requester_name, requested_at", { count: "exact" }).eq("status", "pending").order("requested_at").limit(3),
         db.from("leave_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
       ]);

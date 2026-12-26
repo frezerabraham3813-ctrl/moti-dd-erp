@@ -33,9 +33,11 @@
       <h2 data-t="users"></h2>
       <div class="table-wrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
     </div>
+      <div class="card" id="purgeCard"></div>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="js/config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/common.js"></script>
@@ -50,8 +52,9 @@
       ME = auth.profile;
       renderHeader(ME);
       const opts = $("u_role").options;
-      opts[0].textContent = t("engineer"); opts[1].textContent = t("manager"); opts[2].textContent = t("admin") + " (" + t("viewOnly") + ")";
+      opts[0].textContent = t("engineer"); opts[1].textContent = t("manager"); opts[2].textContent = t("admin");
       translatePage();
+      const s = document.createElement("script"); s.src = "js/purge.js"; document.body.appendChild(s);
       load();
     })();
 
